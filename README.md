@@ -23,8 +23,11 @@ The template owns the recurring application infrastructure. Each application own
 │   └── paths.py       # Per-user OS-aware writable directories
 ├── frontend/
 │   ├── index.html
-│   └── assets/        # JavaScript and CSS
-├── tests/             # Backend and frontend-serving tests
+│   └── assets/
+│       ├── api.js     # Frontend HTTP client
+│       ├── app.js     # Frontend entry point
+│       └── styles.css
+├── tests/
 ├── ARCHITECTURE.md
 └── pyproject.toml
 ~~~
@@ -87,11 +90,11 @@ Writable user directories are resolved with platformdirs; the application does n
 python -m pytest
 ~~~
 
-The initial tests exercise FastAPI construction, the health endpoint, and frontend asset serving. They do not launch a native window.
+The initial tests exercise configuration parsing, FastAPI construction, the health endpoint, and frontend asset serving. They do not launch a native window.
 
 ## Customizing the template
 
-1. Change the default application name and identifier in src/bedrock/config.py or set the corresponding environment variables.
+1. Change the default application name and identifier in the Bedrock configuration or set the corresponding environment variables.
 2. Replace the starter frontend in frontend/.
 3. Add application routes and services to the backend.
 4. Add application-specific settings without coupling them to Bedrock infrastructure.
