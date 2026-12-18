@@ -1,4 +1,4 @@
-"""Small frontend transport layer for the local application API."""
+// Small frontend transport layer for the local application API.
 
 export async function getHealth() {
   const response = await fetch("/api/health");
