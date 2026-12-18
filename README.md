@@ -10,7 +10,7 @@ Bedrock is a GitHub project template for cross-platform desktop applications bui
 
 The template owns the recurring application infrastructure. Each application owns its domain logic, API routes, interface, and data model.
 
-> This repository is an early scaffold. The backend starter and project layout are in place; native launch and packaging still require platform validation.
+> This repository is an early scaffold. Native launch has now been verified in one Ubuntu environment; macOS validation and packaging remain outstanding.
 
 ## Project layout
 
@@ -36,16 +36,37 @@ The template owns the recurring application infrastructure. Each application own
 
 Python 3.11 or later is required.
 
-Create a virtual environment and install the project with development dependencies:
+Create a virtual environment:
 
 ~~~bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
 ~~~
 
-On Linux, PyWebView also requires a supported GUI backend and its system libraries. The GTK/WebKitGTK dependencies vary by distribution; consult the [PyWebView installation guide](https://pywebview.flowrl.com/guide/installation.html).
+### Ubuntu: GTK system dependencies
+
+For the GTK-based PyWebView backend, install the following system packages before installing the Python GTK extra:
+
+~~~bash
+sudo apt update
+sudo apt install \\
+  gobject-introspection \\
+  libgirepository-2.0-dev \\
+  gir1.2-girepository-3.0 \\
+  libcairo2-dev \\
+  libgirepository1.0-dev
+~~~
+
+Then install Bedrock's development dependencies and the PyWebView GTK extra into the active virtual environment:
+
+~~~bash
+python -m pip install -e ".[dev]" "pywebview[gtk]"
+~~~
+
+**Note:** This package list records the dependencies needed to get a working GTK launch in the Ubuntu environment used to validate this scaffold. In particular, the GTK extra currently selects PyGObject 3.50.0; the libgirepository1.0-dev package supplies the legacy GObject Introspection headers needed to build that version in this environment. Other Ubuntu releases and Linux distributions may require different package names or dependencies.
+
+For other Linux distributions, PyWebView's GTK/WebKitGTK system dependencies vary; consult the [PyWebView installation guide](https://pywebview.flowrl.com/guide/installation.html).
 
 ## Run the backend in a browser
 
@@ -67,7 +88,7 @@ bedrock
 
 The launcher binds a socket to an available loopback port, starts Uvicorn in a background thread, waits for readiness, and then starts the PyWebView GUI loop on the main thread. The server is stopped when the window closes.
 
-The launcher is an initial implementation and has not yet been validated on both target operating systems. Linux GUI dependencies and shutdown behaviour need testing on the actual target environments.
+The launcher is an initial implementation. Linux launch has been verified in one Ubuntu environment; macOS launch and shutdown behaviour still need validation on the actual target environments.
 
 ## Configuration
 
