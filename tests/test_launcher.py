@@ -200,9 +200,9 @@ def test_backend_monitor_exits_when_window_is_already_closed():
     assert window.destroyed is False
 
 
-def test_main_preserves_original_exception_if_cleanup_fails(monkeypatch):
+def test_main_preserves_original_exception_if_cleanup_fails(monkeypatch, tmp_path):
     class Paths:
-        logs = None
+        logs = tmp_path
 
         @staticmethod
         def ensure_writable_directories():
