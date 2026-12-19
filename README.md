@@ -86,7 +86,7 @@ After installing the project in the virtual environment:
 bedrock
 ~~~
 
-The launcher binds a socket to an available loopback port, starts Uvicorn in a background thread, verifies application readiness through the health endpoint, and then starts the PyWebView GUI loop on the main thread. The backend is shut down when the window closes. Each LocalServer instance is single-use; startup and shutdown failures are reported rather than silently treated as successful cleanup.
+The launcher binds a socket to an available loopback port, starts Uvicorn in a background thread, verifies application readiness through the health endpoint, and then starts the PyWebView GUI loop on the main thread. While the window is open, a monitor watches for unexpected backend termination and closes the window if the backend exits. Closing the window signals the monitor to stop, after which the backend is shut down. Each LocalServer instance is single-use; startup and shutdown failures are reported rather than silently treated as successful cleanup.
 
 ## Configuration
 
