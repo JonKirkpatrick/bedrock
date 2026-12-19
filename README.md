@@ -10,7 +10,7 @@ Bedrock is a GitHub project template for cross-platform desktop applications bui
 
 The template owns the recurring application infrastructure. Each application owns its domain logic, API routes, interface, and data model.
 
-> This repository is an early scaffold. Browser and native desktop launch have been verified in the development environments tested so far, including Linux and macOS. Packaging remains outstanding.
+> This repository is an early scaffold. Browser and native desktop launch have been verified in development environments on Linux and macOS. The current lifecycle implementation should be smoke-tested on both platforms; packaging remains outstanding.
 
 ## Project layout
 
@@ -50,11 +50,11 @@ For the GTK-based PyWebView backend, install the following system packages befor
 
 ~~~bash
 sudo apt update
-sudo apt install \\
-  gobject-introspection \\
-  libgirepository-2.0-dev \\
-  gir1.2-girepository-3.0 \\
-  libcairo2-dev \\
+sudo apt install \
+  gobject-introspection \
+  libgirepository-2.0-dev \
+  gir1.2-girepository-3.0 \
+  libcairo2-dev \
   libgirepository1.0-dev
 ~~~
 
@@ -86,7 +86,17 @@ After installing the project in the virtual environment:
 bedrock
 ~~~
 
-The launcher binds a socket to an available loopback port, starts Uvicorn in a background thread, verifies application readiness through the health endpoint, and then starts the PyWebView GUI loop on the main thread. While the window is open, a monitor watches for unexpected backend termination and closes the window if the backend exits. Closing the window signals the monitor to stop, after which the backend is shut down. Each LocalServer instance is single-use; startup and shutdown failures are reported rather than silently treated as successful cleanup.
+The launcher binds a socket to an available loopback port, starts Uvicorn in a background thread, verifies application readiness through the health endpoint, and then starts the PyWebView GUI loop on the main thread.
+
+While the window is open, a monitor watches for unexpected backend-thread termination and requests that the window close if the backend exits. Closing the window signals the monitor to stop, after which the launcher shuts down the backend. Shutdown is bounded and failures are reported rather than silently treated as successful cleanup.
+
+Each LocalServer instance is single-use. If startup or GUI execution fails, the launcher attempts backend cleanup while preserving the original exception if cleanup also fails.
+
+## Desktop integration checks
+
+The automated test suite does not launch a native window. After changing the desktop lifecycle, run the manual checks on each supported operating system using the checklist in [docs/desktop-smoke-test.md](docs/desktop-smoke-test.md).
+
+Verify native launch, frontend/API communication, normal window-close cleanup, and immediate relaunch. The backend monitor's unit test does not prove that cross-thread window destruction works with every platform GUI backend.
 
 ## Configuration
 
@@ -107,10 +117,10 @@ Writable user directories are resolved with platformdirs; the application does n
 ## Tests
 
 ~~~bash
-python -m pytest
+python -m pytest -v
 ~~~
 
-Tests exercise configuration validation, FastAPI construction, the health endpoint, frontend asset serving, and the local server lifecycle. They do not launch a native window.
+Tests exercise configuration validation, FastAPI construction, the health endpoint, frontend asset serving, local server startup/readiness/shutdown, malformed health responses, backend-monitor decision logic, and cleanup error handling. They do not launch a native window.
 
 ## Customizing the template
 
@@ -121,4 +131,4 @@ Tests exercise configuration validation, FastAPI construction, the health endpoi
 5. Add tests for the application's behaviour.
 6. Update packaging metadata and platform resources when the packaging approach is established.
 
-See ARCHITECTURE.md for the intended boundaries, runtime model, and open architectural decisions.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the runtime model and design boundaries.
