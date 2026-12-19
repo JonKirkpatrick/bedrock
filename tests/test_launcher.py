@@ -226,7 +226,7 @@ def test_main_preserves_original_exception_if_cleanup_fails(monkeypatch, tmp_pat
     monkeypatch.setattr(launcher, "LocalServer", FailingServer)
 
     with pytest.raises(RuntimeError, match="primary startup failure"):
-        launcher.main()
+        launcher.main([])
 
 
 
@@ -300,7 +300,7 @@ def test_main_stops_backend_after_normal_gui_exit(monkeypatch, tmp_path):
     monkeypatch.setattr(launcher.webview, "create_window", lambda *args, **kwargs: window)
     monkeypatch.setattr(launcher.webview, "start", fake_start)
 
-    assert launcher.main() == 0
+    assert launcher.main([]) == 0
     assert Server.instance is not None and Server.instance.stopped is True
     assert observed["callback"] is launcher._monitor_server
     assert observed["args"][0] is window
