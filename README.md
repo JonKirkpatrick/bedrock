@@ -10,7 +10,7 @@ Bedrock is a GitHub project template for cross-platform desktop applications bui
 
 The template owns the recurring application infrastructure. Each application owns its domain logic, API routes, interface, and data model.
 
-> This repository is an early scaffold. Native launch has now been verified in one Ubuntu environment; macOS validation and packaging remain outstanding.
+> This repository is an early scaffold. Browser and native desktop launch have been verified in the development environments tested so far, including Linux and macOS. Packaging remains outstanding.
 
 ## Project layout
 
@@ -86,9 +86,7 @@ After installing the project in the virtual environment:
 bedrock
 ~~~
 
-The launcher binds a socket to an available loopback port, starts Uvicorn in a background thread, waits for readiness, and then starts the PyWebView GUI loop on the main thread. The server is stopped when the window closes.
-
-The launcher is an initial implementation. Linux launch has been verified in one Ubuntu environment; macOS launch and shutdown behaviour still need validation on the actual target environments.
+The launcher binds a socket to an available loopback port, starts Uvicorn in a background thread, verifies application readiness through the health endpoint, and then starts the PyWebView GUI loop on the main thread. The backend is shut down when the window closes. Each LocalServer instance is single-use; startup and shutdown failures are reported rather than silently treated as successful cleanup.
 
 ## Configuration
 
@@ -102,6 +100,7 @@ Runtime configuration is supplied through environment variables:
 | BEDROCK_WINDOW_WIDTH | 1280 | Initial window width |
 | BEDROCK_WINDOW_HEIGHT | 800 | Initial window height |
 | BEDROCK_STARTUP_TIMEOUT | 10 | Backend readiness timeout in seconds |
+| BEDROCK_SHUTDOWN_TIMEOUT | 5 | Backend shutdown timeout in seconds |
 
 Writable user directories are resolved with platformdirs; the application does not write user data into its installation directory. AppPaths exposes configuration, data, cache, and log locations.
 
@@ -111,7 +110,7 @@ Writable user directories are resolved with platformdirs; the application does n
 python -m pytest
 ~~~
 
-The initial tests exercise configuration parsing, FastAPI construction, the health endpoint, and frontend asset serving. They do not launch a native window.
+Tests exercise configuration validation, FastAPI construction, the health endpoint, frontend asset serving, and the local server lifecycle. They do not launch a native window.
 
 ## Customizing the template
 
