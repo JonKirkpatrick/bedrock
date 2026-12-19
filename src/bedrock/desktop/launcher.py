@@ -7,12 +7,14 @@ without a bind-then-rebind race.
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import socket
 import sys
 import threading
 import time
+from collections.abc import Sequence
 from enum import Enum, auto
 from urllib.error import URLError
 from urllib.request import urlopen
@@ -212,9 +214,27 @@ def _monitor_server(
         return
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run Bedrock, or print resolved application paths for development."""
+    parser = argparse.ArgumentParser(description="Run the Bedrock desktop application.")
+    parser.add_argument(
+        "--show-paths",
+        action="store_true",
+        help="print the resolved per-user application directories and exit",
+    )
+    args = parser.parse_args(argv)
+
     settings = Settings.from_environment()
     paths = AppPaths.for_app(settings.app_name, settings.app_id)
+    if args.show_paths:
+        print(f"Application paths for {settings.app_name}:")
+        print(f"  Configuration: {paths.config}")
+        print(f"  Data:          {paths.data}")
+        print(f"  Cache:         {paths.cache}")
+        print(f"  Logs:          {paths.logs}")
+        print(f"  Log file:      {paths.logs / 'application.log'}")
+        return 0
+
     paths.ensure_writable_directories()
     logging.basicConfig(
         filename=paths.logs / "application.log",
