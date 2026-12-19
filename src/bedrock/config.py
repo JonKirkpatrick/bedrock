@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 
@@ -10,6 +11,7 @@ DEFAULT_APP_ID = "bedrock-example"
 DEFAULT_WINDOW_WIDTH = 1280
 DEFAULT_WINDOW_HEIGHT = 800
 DEFAULT_STARTUP_TIMEOUT = 10.0
+DEFAULT_SHUTDOWN_TIMEOUT = 5.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +22,18 @@ class Settings:
     window_width: int = DEFAULT_WINDOW_WIDTH
     window_height: int = DEFAULT_WINDOW_HEIGHT
     startup_timeout_seconds: float = DEFAULT_STARTUP_TIMEOUT
+    shutdown_timeout_seconds: float = DEFAULT_SHUTDOWN_TIMEOUT
+
+    def __post_init__(self) -> None:
+        """Validate invariants regardless of how settings are constructed."""
+        if self.window_width <= 0:
+            raise ValueError("window_width must be a positive integer")
+        if self.window_height <= 0:
+            raise ValueError("window_height must be a positive integer")
+        if not math.isfinite(self.startup_timeout_seconds) or self.startup_timeout_seconds <= 0:
+            raise ValueError("startup_timeout_seconds must be a positive finite number")
+        if not math.isfinite(self.shutdown_timeout_seconds) or self.shutdown_timeout_seconds <= 0:
+            raise ValueError("shutdown_timeout_seconds must be a positive finite number")
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -33,6 +47,9 @@ class Settings:
             startup_timeout_seconds=_positive_float(
                 "BEDROCK_STARTUP_TIMEOUT", DEFAULT_STARTUP_TIMEOUT
             ),
+            shutdown_timeout_seconds=_positive_float(
+                "BEDROCK_SHUTDOWN_TIMEOUT", DEFAULT_SHUTDOWN_TIMEOUT
+            ),
         )
 
 
@@ -45,6 +62,6 @@ def _positive_int(name: str, default: int) -> int:
 
 def _positive_float(name: str, default: float) -> float:
     value = float(os.getenv(name, default))
-    if value <= 0:
-        raise ValueError(f"{name} must be a positive number")
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be a positive finite number")
     return value
