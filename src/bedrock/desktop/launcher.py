@@ -88,10 +88,11 @@ class LocalServer:
             with urlopen(f"{url}api/health", timeout=0.25) as response:
                 payload = json.loads(response.read())
             return (
-                payload.get("status") == "ok"
+                isinstance(payload, dict)
+                and payload.get("status") == "ok"
                 and payload.get("application") == self.settings.app_id
             )
-        except (OSError, URLError, ValueError, json.JSONDecodeError):
+        except (OSError, URLError, ValueError):
             return False
 
     def start(self) -> str:
@@ -178,6 +179,39 @@ class LocalServer:
         self.state = ServerState.STOPPED
 
 
+def _monitor_server(
+    window: webview.Window,
+    server: LocalServer,
+    stop_event: threading.Event,
+) -> None:
+    """Close the desktop window if its backend exits unexpectedly.
+
+    PyWebView invokes this callback on a worker thread when its GUI loop starts.
+    The window's closed event signals normal application shutdown.
+    """
+    while not stop_event.wait(0.1):
+        if server.thread is not None and server.thread.is_alive():
+            continue
+
+        if server._thread_error is not None:
+            logger.critical(
+                "The local API server stopped unexpectedly",
+                exc_info=(
+                    type(server._thread_error),
+                    server._thread_error,
+                    server._thread_error.__traceback__,
+                ),
+            )
+        else:
+            logger.critical("The local API server stopped unexpectedly")
+
+        try:
+            window.destroy()
+        except Exception:
+            logger.exception("Could not close the desktop window after backend failure")
+        return
+
+
 def main() -> int:
     settings = Settings.from_environment()
     paths = AppPaths.for_app(settings.app_name, settings.app_id)
@@ -192,22 +226,36 @@ def main() -> int:
     try:
         server = LocalServer(settings)
         url = server.start()
-        webview.create_window(
+        window = webview.create_window(
             settings.app_name,
             url,
             width=settings.window_width,
             height=settings.window_height,
         )
-        # GTK is the initial Linux target. macOS selects its native Cocoa backend.
+        monitor_stop = threading.Event()
+
+        def on_window_closed(*_args: object) -> None:
+            monitor_stop.set()
+
+        window.events.closed += on_window_closed
         webview.start(
+            _monitor_server,
+            (window, server, monitor_stop),
             gui="gtk" if sys.platform.startswith("linux") else None,
             debug=settings.debug,
         )
-    except Exception:
+    except BaseException:
         logger.exception("Desktop application failed")
-        raise
-    finally:
         if server is not None:
+            try:
+                server.stop()
+            except Exception:
+                # Preserve the original startup/GUI exception.
+                logger.exception("Backend cleanup also failed")
+        raise
+    else:
+        if server is not None:
+            # On a normal GUI exit, cleanup failures should remain visible.
             server.stop()
     return 0
 
