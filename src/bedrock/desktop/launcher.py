@@ -7,11 +7,15 @@ without a bind-then-rebind race.
 
 from __future__ import annotations
 
+import json
 import logging
 import socket
 import sys
 import threading
 import time
+from enum import Enum, auto
+from urllib.error import URLError
+from urllib.request import urlopen
 
 import uvicorn
 import webview
@@ -23,44 +27,155 @@ from bedrock.paths import AppPaths
 logger = logging.getLogger(__name__)
 
 
+class ServerState(Enum):
+    """Lifecycle states for a single-use LocalServer instance."""
+
+    NEW = auto()
+    STARTING = auto()
+    RUNNING = auto()
+    STOPPING = auto()
+    STOPPED = auto()
+    FAILED = auto()
+
+
 class LocalServer:
-    """Own a Uvicorn server and the socket bound for this application instance."""
+    """Own one Uvicorn server instance and its loopback socket.
+
+    Instances are single-use. After startup has been attempted, a new instance
+    must be created to run another server.
+    """
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.app = create_app(settings)
-        self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.socket.bind(("127.0.0.1", 0))
-        self.socket.listen(128)
-        self.socket.setblocking(False)
-        self.port = int(self.socket.getsockname()[1])
-        self.server = uvicorn.Server(
-            uvicorn.Config(self.app, host="127.0.0.1", port=self.port, log_level="info")
-        )
-        self.thread = threading.Thread(target=self._run, name="bedrock-api", daemon=True)
+        self.state = ServerState.NEW
+        self.socket: socket.socket | None = None
+        self.port: int | None = None
+        self.server: uvicorn.Server | None = None
+        self.thread: threading.Thread | None = None
+        self._thread_error: Exception | None = None
 
     def _run(self) -> None:
-        self.server.run(sockets=[self.socket])
+        """Run Uvicorn and retain an exception for the controlling thread."""
+        assert self.server is not None
+        try:
+            assert self.socket is not None
+            self.server.run(sockets=[self.socket])
+        except Exception as exc:
+            self._thread_error = exc
+            logger.exception("Local API server terminated with an exception")
+
+    def _close_socket(self) -> None:
+        if self.socket is not None:
+            try:
+                self.socket.close()
+            finally:
+                self.socket = None
+
+    def _request_shutdown(self) -> None:
+        if self.server is not None:
+            self.server.should_exit = True
+
+    def _join_thread(self) -> bool:
+        if self.thread is None:
+            return True
+        if self.thread.ident is not None:
+            self.thread.join(timeout=self.settings.shutdown_timeout_seconds)
+        return not self.thread.is_alive()
+
+    def _health_check(self, url: str) -> bool:
+        try:
+            with urlopen(f"{url}api/health", timeout=0.25) as response:
+                payload = json.loads(response.read())
+            return (
+                payload.get("status") == "ok"
+                and payload.get("application") == self.settings.app_id
+            )
+        except (OSError, URLError, ValueError, json.JSONDecodeError):
+            return False
 
     def start(self) -> str:
-        self.thread.start()
-        deadline = time.monotonic() + self.settings.startup_timeout_seconds
-        while time.monotonic() < deadline:
-            if self.server.started:
-                return f"http://127.0.0.1:{self.port}/"
-            if not self.thread.is_alive():
-                raise RuntimeError("The local API server exited during startup")
-            time.sleep(0.05)
-        self.stop()
-        raise TimeoutError("The local API server did not become ready in time")
+        """Start the server and return its URL once the application is healthy."""
+        if self.state is not ServerState.NEW:
+            raise RuntimeError(
+                f"LocalServer instances are single-use; current state is {self.state.name}"
+            )
+
+        self.state = ServerState.STARTING
+        try:
+            self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            self.socket.bind(("127.0.0.1", 0))
+            self.socket.listen(128)
+            self.socket.setblocking(False)
+            self.port = int(self.socket.getsockname()[1])
+
+            self.server = uvicorn.Server(
+                uvicorn.Config(
+                    self.app,
+                    host="127.0.0.1",
+                    port=self.port,
+                    log_level="info",
+                )
+            )
+            self.thread = threading.Thread(
+                target=self._run,
+                name="bedrock-api",
+                daemon=True,
+            )
+            self.thread.start()
+
+            url = f"http://127.0.0.1:{self.port}/"
+            deadline = time.monotonic() + self.settings.startup_timeout_seconds
+            while time.monotonic() < deadline:
+                if self.thread is not None and not self.thread.is_alive():
+                    message = "The local API server exited during startup"
+                    if self._thread_error is not None:
+                        raise RuntimeError(message) from self._thread_error
+                    raise RuntimeError(message)
+
+                if self.server.started and self._health_check(url):
+                    self.state = ServerState.RUNNING
+                    return url
+
+                time.sleep(0.05)
+
+            raise TimeoutError("The local API server did not become ready in time")
+        except BaseException as exc:
+            self.state = ServerState.FAILED
+            self._request_shutdown()
+            stopped = self._join_thread()
+            self._close_socket()
+            if not stopped:
+                exc.add_note(
+                    "The Uvicorn thread remained alive after the shutdown timeout; "
+                    "the server may still be running."
+                )
+                logger.error("Uvicorn server did not stop after startup failure")
+            raise
 
     def stop(self) -> None:
-        if self.thread.is_alive():
-            self.server.should_exit = True
-            self.thread.join(timeout=5)
-        if self.thread.is_alive():
-            logger.error("Uvicorn server did not stop within the shutdown timeout")
+        """Stop the server and release its socket; safe to call repeatedly."""
+        if self.state is ServerState.STOPPED:
+            return
+        if self.state is ServerState.NEW:
+            self.state = ServerState.STOPPED
+            self._close_socket()
+            return
+
+        self.state = ServerState.STOPPING
+        self._request_shutdown()
+        stopped = self._join_thread()
+        self._close_socket()
+
+        if not stopped:
+            self.state = ServerState.FAILED
+            raise TimeoutError(
+                "The local API server did not stop within "
+                f"{self.settings.shutdown_timeout_seconds:g} seconds"
+            )
+
+        self.state = ServerState.STOPPED
 
 
 def main() -> int:
