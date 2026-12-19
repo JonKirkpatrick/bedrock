@@ -305,3 +305,32 @@ def test_main_stops_backend_after_normal_gui_exit(monkeypatch, tmp_path):
     assert observed["callback"] is launcher._monitor_server
     assert observed["args"][0] is window
     assert observed["args"][1] is Server.instance
+
+
+
+def test_main_show_paths_prints_resolved_directories(monkeypatch, tmp_path, capsys):
+    class Paths:
+        config = tmp_path / "config"
+        data = tmp_path / "data"
+        cache = tmp_path / "cache"
+        logs = tmp_path / "logs"
+
+        def ensure_writable_directories(self):
+            raise AssertionError("path inspection should not create directories")
+
+    monkeypatch.setattr(
+        launcher.Settings,
+        "from_environment",
+        lambda: Settings(app_name="Path Test", app_id="path-test"),
+    )
+    monkeypatch.setattr(launcher.AppPaths, "for_app", lambda *args: Paths())
+
+    assert launcher.main(["--show-paths"]) == 0
+
+    output = capsys.readouterr().out
+    assert "Application paths for Path Test:" in output
+    assert f"Configuration: {Paths.config}" in output
+    assert f"Data:          {Paths.data}" in output
+    assert f"Cache:         {Paths.cache}" in output
+    assert f"Logs:          {Paths.logs}" in output
+    assert f"Log file:      {Paths.logs / 'application.log'}" in output
