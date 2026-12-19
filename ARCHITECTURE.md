@@ -1,344 +1,145 @@
 # Bedrock Architecture
 
-> **Status:** Initial draft — architectural direction, not yet an implementation contract  
-> **Last updated:** 2026-12-17
+> **Status:** Implemented runtime foundation; packaging and platform integration remain under validation  
+> **Last updated:** 2026-12-19
 
-Bedrock is a reusable project template for building cross-platform desktop applications with Python, FastAPI, PyWebView, and standard web technologies.
-
-Its purpose is to provide a dependable foundation: establish the recurring desktop-application infrastructure once, so that each application can concentrate on its own behaviour and user experience.
-
-This document records the decisions and intended boundaries that will guide the first implementation. Some details remain open and should be settled through implementation and testing.
+Bedrock is a reusable GitHub project template for cross-platform desktop applications built with Python, FastAPI, PyWebView, and standard web technologies. It provides recurring infrastructure while each application owns its domain logic, interface, API behaviour, and data model.
 
 ## 1. Goals and non-goals
 
-### Goals
+Bedrock initially targets macOS and Linux. It provides a native desktop window, a required local FastAPI backend served by Uvicorn, an HTML/CSS/JavaScript frontend, configuration and filesystem conventions, and a foundation for repeatable testing and packaging.
 
-Bedrock should provide a working starting point for desktop applications that:
-
-- Run in a native desktop window provided by PyWebView.
-- Use FastAPI as a required local application backend.
-- Build their user interface with HTML, CSS, and JavaScript.
-- Communicate between frontend and backend through a clearly defined local HTTP API.
-- Target macOS and Linux initially.
-- Have predictable startup, shutdown, configuration, logging, and filesystem behaviour.
-- Can be developed, tested, packaged, and distributed using documented conventions.
-- Can be instantiated as independent projects from the Bedrock GitHub template repository.
-
-The template should be small enough to understand and modify. It should favour straightforward components and explicit boundaries over unnecessary abstraction.
-
-### Non-goals
-
-Bedrock is not intended to be:
-
-- A general-purpose web application framework or hosted web service.
-- A separately distributed Python framework package, at least initially.
-- A frontend framework or component library.
-- A game engine, rendering framework, or simulation runtime.
-- A prescribed persistence layer or database solution.
-- A mechanism for dictating the domain model or business logic of applications built with it.
-
-Applications may introduce these capabilities when needed, but they do not belong in the core template by default.
+Bedrock is not a hosted web framework, frontend framework, game engine, prescribed persistence layer, or separately distributed Python package at this stage. Applications may add those capabilities when needed.
 
 ## 2. Architectural principles
 
-### 2.1 Infrastructure belongs to Bedrock; behaviour belongs to the application
-
-Bedrock owns the recurring mechanics of running a desktop application. The application owns what that application actually does.
+Infrastructure belongs to Bedrock; application behaviour belongs to the project created from the template.
 
 | Bedrock provides | Each application provides |
 |---|---|
 | Desktop window and launch lifecycle | Application identity and presentation |
-| FastAPI server startup and shutdown conventions | API routes and business logic |
+| FastAPI server startup and shutdown | API routes and business logic |
 | Frontend asset-serving conventions | HTML, CSS, and JavaScript functionality |
-| Configuration-loading conventions | Application-specific settings and defaults |
-| Standard locations for application data and logs | Data formats, persistence, and domain resources |
-| Logging setup and lifecycle hooks | Meaningful application log events |
-| Packaging and installation conventions | Application-specific assets and metadata |
-| Testing structure and development workflow | Tests for application behaviour |
+| Runtime configuration conventions | Application-specific settings |
+| Per-user filesystem locations | Data formats and persistence |
+| Logging and lifecycle coordination | Meaningful application log events |
+| Testing structure and workflow | Tests for application behaviour |
 
-The template should expose clear integration points rather than require applications to modify infrastructure code for ordinary use.
-
-### 2.2 Keep boundaries explicit
-
-The desktop launcher, backend, and frontend are separate responsibilities, even if distributed together as one application.
-
-- **Desktop layer:** creates and manages the native window.
-- **Backend layer:** provides local services, application APIs, and appropriate operating-system integration.
-- **Frontend layer:** owns presentation, interaction, and client-side application state.
-
-The frontend should not depend on Python for every operation. It should be able to perform substantial work locally and call the backend when it needs services or resources that belong there.
-
-### 2.3 Prefer dependable, understandable technology
-
-The initial stack is intentionally conventional:
-
-- Python for application services and integration.
-- FastAPI for the local HTTP API.
-- Uvicorn as the ASGI server.
-- PyWebView for the desktop window.
-- HTML, CSS, and JavaScript for the frontend.
-
-No frontend framework is required. An application can introduce one if its complexity warrants it.
-
-### 2.4 Avoid premature generalization
-
-Bedrock is a project template, not an attempt to anticipate every possible desktop application. Design for known requirements, keep extension points understandable, and validate abstractions by building real applications.
+The desktop, backend, and frontend remain distinct responsibilities. The frontend can perform substantial work locally and uses HTTP when it needs backend services. No frontend framework is required.
 
 ## 3. Runtime architecture
 
-The intended runtime relationship is:
+The launcher coordinates two concurrent components in one application process:
 
-    +------------------------------------------------------+
-    |                  Desktop Application                 |
-    |                                                      |
-    |  +----------------------+    +--------------------+  |
-    |  |      PyWebView       |    |   Python Runtime   |  |
-    |  |                      |    |                    |  |
-    |  |  +----------------+  |    |  +--------------+  |  |
-    |  |  | HTML / CSS /   |  |    |  |   FastAPI    |  |  |
-    |  |  | JavaScript     |<------->|   + Uvicorn   |  |  |
-    |  |  +----------------+  | HTTP|  +--------------+  |  |
-    |  +----------------------+    +--------------------+  |
-    |                                                      |
-    |       Application data, configuration, logs         |
-    +------------------------------------------------------+
+- PyWebView's GUI loop runs on the main thread.
+- Uvicorn runs in a dedicated background thread.
 
-This is a conceptual view. The implementation must determine the appropriate process and threading arrangement for PyWebView and Uvicorn on each supported platform.
+The frontend is served by the local FastAPI application.
 
 ### 3.1 Startup
 
-The desktop launcher coordinates application startup:
+The launcher:
 
-1. Load application configuration and resolve required filesystem locations.
-2. Initialize logging and other process-wide infrastructure.
-3. Start the FastAPI application using Uvicorn.
-4. Bind the server to the loopback interface only.
-5. Determine the local address and port used by the server.
-6. Wait for the backend to become ready, with a bounded timeout and useful failure reporting.
-7. Create the PyWebView window pointed at the local application frontend.
+1. Loads runtime settings and resolves per-user filesystem locations.
+2. Creates writable directories and configures logging.
+3. Creates a TCP socket bound to 127.0.0.1 on an OS-selected ephemeral port.
+4. Passes that already-bound socket to Uvicorn, avoiding a bind-then-rebind port-allocation race.
+5. Starts Uvicorn in a background thread.
+6. Waits for Uvicorn startup and verifies the application through its health endpoint, including the configured application identity.
+7. Creates the PyWebView window and starts the GUI loop.
 
-The launcher should fail clearly if the backend cannot start or become ready. It should not leave an orphaned server process behind after a failed launch.
+Startup has a configurable timeout. If the backend exits or fails to become healthy, startup fails and the launcher attempts bounded cleanup. A LocalServer instance is single-use.
 
-### 3.2 Local server and networking
+### 3.2 Local networking
 
-The backend is a local service belonging to the desktop application, not a remotely accessible service.
+The backend binds to loopback only and is not exposed to the LAN by default. The launcher owns the pre-bound socket. The health endpoint establishes readiness and application identity; it is not authentication.
 
-- Bind to loopback (for example, 127.0.0.1), never to all network interfaces by default.
-- Do not assume that a fixed port will always be available.
-- Prefer selecting an available port at startup and communicating the resulting origin to the desktop window.
-- Do not assume that the presence of an HTTP server on a port proves that it belongs to this application.
-- Treat local HTTP endpoints as an application boundary, not as a security boundary against other processes running under the same user account.
+The local HTTP service is an application boundary, not a security boundary against other processes running under the same user account. An unpredictable port alone is not authentication.
 
-The exact port-allocation and server-ownership mechanism remains an implementation decision. It must avoid collisions and ensure shutdown only stops resources owned by the current application instance.
+### 3.3 Runtime supervision and shutdown
 
-### 3.3 Frontend and backend communication
+While the GUI is running, a PyWebView startup callback monitors the Uvicorn thread.
 
-The frontend communicates with FastAPI through HTTP endpoints on the local server.
+- If the backend thread exits unexpectedly, the monitor logs the failure and asks the desktop window to close.
+- When the window's closed event fires, it signals the monitor to stop.
+- After the GUI loop returns normally, the launcher requests backend shutdown and waits for a bounded interval.
+- Shutdown is safe to call repeatedly.
+- A shutdown timeout is reported rather than treated as successful cleanup.
 
-The template should establish:
+If startup or GUI execution raises an exception, the launcher attempts backend cleanup but preserves the original exception if cleanup also fails. On normal GUI exit, a cleanup failure remains visible.
 
-- A single, documented API base-URL convention.
-- A small frontend API module rather than scattered, hard-coded endpoint strings.
-- Consistent request and response handling.
-- A consistent representation of errors.
-- A clear separation between transport code and user-interface behaviour.
+The monitor detects thread termination. It does not currently detect a backend that remains alive but becomes unresponsive after startup. Health polling or a heartbeat may be considered if an application requires that guarantee.
 
-The application should not rely on undocumented PyWebView internals or direct Python calls from JavaScript as its default application API. PyWebView's JavaScript bridge may be used where native integration genuinely requires it, but HTTP should remain the ordinary frontend/backend interface.
+The monitor calls window.destroy from its callback thread. Its behaviour must be verified against the actual PyWebView GUI backend on each supported operating system; automated unit tests cannot establish platform GUI-thread safety.
 
-### 3.4 Development mode
+### 3.4 Development mode and frontend communication
 
-The application should be runnable during development without requiring every iteration to go through a packaged desktop installation.
+The frontend communicates with FastAPI through HTTP. A small frontend API module centralizes request handling. PyWebView's JavaScript bridge may be used for native integration where justified, but HTTP remains the ordinary application interface.
 
-Development mode may provide separate frontend and backend workflows, browser-based inspection, automatic reload, and more detailed diagnostics. These are development conveniences; they do not change the desktop application as the primary deployment target.
-
-Development and production modes must be distinguishable so development conveniences are not accidentally enabled in distributed builds.
+The backend can also be run directly with Uvicorn for browser-based development and inspection. This is a development convenience; the desktop application remains the primary deployment target.
 
 ## 4. Application structure and integration points
 
-The precise directory layout will be established during implementation. It should make the following responsibilities easy to locate:
+The current template separates the desktop launcher, backend application factory, frontend assets, tests, and documentation.
 
-- **Desktop:** launcher, window creation, and lifecycle coordination.
-- **Backend:** FastAPI application construction, configuration, lifecycle, and application-provided routes or services.
-- **Frontend:** entry point, styles, JavaScript modules, and static assets.
-- **Tests:** backend unit tests, frontend tests where warranted, and desktop/backend integration tests.
-- **Installer and resources:** platform-specific launchers, icons, and packaging resources.
-- **Documentation and scripts:** developer instructions and repeatable maintenance tasks.
-
-Bedrock should define a small application integration contract. At minimum, a new application should be able to supply:
-
-- A stable application identifier and human-readable name.
-- Its FastAPI routes and application services.
-- Its frontend entry point and static assets.
-- Application-specific configuration defaults and validation.
-- Optional startup and shutdown work.
-- Its packaging metadata and visual resources.
-
-The contract should be explicit and discoverable in code and documentation. It should not require a developer to understand every internal detail of the launcher before building an application.
+A derived application adapts its application identity, FastAPI routes and services, frontend, application-specific settings, and tests. Optional application startup and shutdown hooks should be introduced when concrete application requirements establish their shape.
 
 ## 5. Configuration and filesystem
 
-### 5.1 Configuration
+Runtime settings are currently supplied through environment variables and validated by the Bedrock settings model. They include application identity, debug mode, window dimensions, and startup and shutdown timeouts.
 
-Configuration should distinguish between:
+Bedrock uses platformdirs to resolve per-user configuration, persistent data, cache, and log locations. Applications must not assume the current working directory is the repository root or that writable data belongs beside installed resources. Cleanup must not delete persistent user data.
 
-- **Bedrock runtime settings:** settings required to operate the desktop infrastructure.
-- **Application settings:** settings meaningful only to the application using the template.
-- **Environment-specific overrides:** values that differ between development, testing, and packaged execution.
+## 6. Errors and background work
 
-Application identity must be configuration-driven rather than embedded in infrastructure modules.
-
-A documented example configuration should be provided. Secrets and machine-specific values should not be committed to the repository. The configuration format and precedence rules remain to be selected during implementation.
-
-### 5.2 Filesystem locations
-
-Applications must not assume that the current working directory is the repository root or that writable data belongs beside the installed application.
-
-Bedrock should provide explicit, predictable locations for:
-
-- Application resources that ship with the application.
-- User configuration.
-- Persistent user data.
-- Logs.
-- Temporary and cache data.
-
-The implementation should follow the conventions of each operating system. Installed application resources may be read-only; user data and configuration must live in appropriate writable locations.
-
-Temporary files must be distinguishable from persistent data. Cleanup routines must never delete user data as a side effect of ordinary startup or shutdown.
-
-## 6. Lifecycle, errors, and background work
-
-Bedrock should define the application lifecycle from launch through orderly shutdown.
-
-**Startup**
-- Initialize infrastructure in a known order.
-- Make startup failures visible and actionable.
-- Apply bounded timeouts to readiness checks.
-- Clean up partially initialized resources if startup fails.
-
-**Runtime**
-- Configure logging consistently.
-- Keep long-running work out of the UI event loop.
-- Provide application-level integration points for background tasks.
-- Ensure background work has an explicit owner and shutdown policy.
-
-**Shutdown**
-- Close the desktop window and stop the backend in a controlled sequence.
-- Allow application-provided shutdown hooks to release their resources.
-- Stop only server processes and resources owned by the current instance.
-- Avoid deleting persistent application data.
-- Handle repeated or interrupted shutdown requests safely.
-
-The concurrency model must be tested on macOS and Linux. In particular, the implementation must respect PyWebView's platform-specific GUI requirements and avoid blocking the UI thread with server or application work.
+Startup and shutdown operations have explicit timeouts and report failures. Long-running application work should not block the UI event loop. Future application-level background tasks should have explicit owners and shutdown policies; common lifecycle hooks should be added only when a concrete requirement establishes their shape.
 
 ## 7. Security considerations
 
-Although the backend is local, it should not be treated as inherently trusted or exposed without safeguards.
-
-Initial requirements:
-
 - Bind the server to loopback only.
 - Do not expose the backend to the LAN by default.
-- Validate API inputs and handle errors without leaking sensitive implementation details.
-- Avoid embedding secrets in frontend assets or source control.
+- Validate API inputs and avoid leaking sensitive implementation details in errors.
+- Do not embed secrets in frontend assets or source control.
 - Consider cross-origin requests, browser access, and local-origin behaviour explicitly.
 - Do not treat an unpredictable port alone as authentication.
 - Keep production configuration separate from development configuration.
 
-The implementation should document its threat model and the limitations of relying on a local HTTP service. More demanding applications may need additional protections based on their data and capabilities.
+Applications that handle sensitive data or expose privileged operating-system operations may need additional protections based on their threat model.
 
 ## 8. Packaging and platform support
 
-The initial platform targets are macOS and Linux.
+The initial targets are macOS and Linux. Native desktop launch has been exercised in development environments on both platforms, but the current lifecycle implementation still requires platform smoke checks. Packaging is not yet implemented.
 
-Bedrock should provide repeatable conventions for preparing and launching an installed application, including:
+Packaging work should establish repeatable conventions for a native entry point, icons and platform resources, a controlled Python runtime and dependency strategy, installed resource resolution, writable user directories, and an uninstall story that distinguishes application files from user data.
 
-- A native application entry point or launcher.
-- Application icons and platform resources.
-- A controlled Python runtime and dependency installation strategy.
-- Correct resolution of installed resources and writable user directories.
-- A clear uninstall story that distinguishes application files from user data.
-
-Packaging differs between macOS and Linux and should be implemented and tested separately rather than hidden behind assumptions that both platforms behave identically.
-
-Windows support is not part of the initial commitment. The architecture should avoid unnecessary platform-specific assumptions, but support should only be claimed after it has been implemented and tested.
+Windows is not part of the initial commitment. Support should only be claimed after implementation and testing.
 
 ## 9. Testing strategy
 
-Bedrock itself must be testable independently of any particular application's business logic.
+The automated suite currently covers configuration validation, FastAPI construction and routes, frontend asset serving, local server startup/readiness/shutdown, malformed health responses, backend-thread supervision logic, and preservation of primary exceptions during cleanup.
 
-The initial test strategy should cover:
+The automated tests do not launch a native PyWebView window. They cannot prove that the GUI backend supports the monitor's cross-thread window-destruction call on a given operating system.
 
-- Configuration parsing, defaults, and invalid values.
-- Filesystem path resolution.
-- FastAPI application construction and route registration.
-- Backend startup, readiness, and shutdown behaviour.
-- Error handling and API response conventions.
-- Launcher behaviour, including startup failure and cleanup.
-- Frontend/backend integration.
-- Platform-specific desktop launch behaviour on supported operating systems.
-
-Unit tests should not require opening a native window unless the behaviour under test genuinely depends on PyWebView. Desktop integration tests can be a smaller, separately identified suite.
-
-A minimal example application should exercise the full lifecycle and serve as a smoke test for the template.
+Platform smoke testing should cover native window creation and frontend loading, frontend-to-backend API communication, clean shutdown after window close, and immediate relaunch. Backend failure supervision should be exercised only where it can be done safely in a controlled development setup.
 
 ## 10. Future applications and extensibility
 
-Bedrock should remain useful for applications with very different workloads.
+Bedrock should remain useful for applications with different workloads. One anticipated use is a graphics-intensive application with a JavaScript frontend and a C++ engine compiled to WebAssembly. This informs the architecture: the frontend can work independently of Python, FastAPI is not part of a real-time rendering loop, and the backend/frontend boundary remains technology-neutral.
 
-One anticipated use is a graphics-intensive application with a JavaScript frontend and a C++ engine compiled to WebAssembly. That possibility informs several architectural constraints:
+This is a compatibility consideration, not a commitment to include game-engine code, WebGL, WebAssembly, Emscripten, or C++ in Bedrock.
 
-- The frontend must be able to perform substantial work independently of Python.
-- FastAPI must not be assumed to participate in a real-time rendering or simulation loop.
-- The backend/frontend boundary should remain clean and technology-neutral.
-- The desktop shell should not impose a particular rendering strategy.
+## 11. Template philosophy
 
-This is a compatibility consideration, not a commitment to include game-engine code, WebGL, WebAssembly, Emscripten, or C++ in Bedrock. Such functionality belongs in a separate application or project-specific extension.
+Bedrock is maintained as a GitHub template repository, not a separately installed framework package. Developers create a repository from the template and adapt its application identity, frontend, backend routes, and domain logic.
 
-## 11. Template philosophy and evolution
+This favours transparency, adaptability, and low ceremony. If multiple applications eventually need coordinated shared fixes, the project can reconsider extracting a versioned package. That decision should be driven by actual reuse.
 
-Bedrock will initially be maintained as a **GitHub template repository**, not as a separately installed framework package.
+## 12. Remaining work
 
-A developer should be able to create a new repository from the template and adapt the application identity, frontend, backend routes, and domain logic without maintaining a separate framework dependency.
-
-This approach favours:
-
-- **Transparency:** infrastructure is present in the application repository.
-- **Adaptability:** applications can evolve their copy when requirements diverge.
-- **Low ceremony:** no separate package release and compatibility process is required.
-- **Practical validation:** the architecture can be tested by building more than one application with it.
-
-If multiple applications eventually need shared fixes or coordinated upgrades, the project can reconsider extracting a versioned package. That decision should be driven by actual reuse rather than made in advance.
-
-## 12. Initial implementation priorities
-
-The first implementation should proceed in roughly this order:
-
-1. Establish the minimal runnable desktop/backend/frontend application.
-2. Implement reliable startup, readiness, and shutdown coordination.
-3. Establish configuration and operating-system-aware filesystem paths.
-4. Define frontend/API conventions and error handling.
-5. Add logging and background-task lifecycle conventions.
-6. Add tests for infrastructure and a minimal example application.
-7. Implement and verify macOS and Linux packaging.
-8. Document how to instantiate and customize the template.
-
-A second, meaningfully different application should be used to validate whether the abstractions are genuinely reusable.
-
-## 13. Open decisions
-
-The following details are intentionally not settled by this initial draft:
-
-- The exact directory layout and application integration interface.
-- Whether the backend runs in the desktop process, a dedicated thread, or a child process on each platform.
-- The precise dynamic-port allocation and server-ownership mechanism.
-- Configuration format, validation library, and precedence rules.
-- The library or implementation used for operating-system-specific application directories.
-- The Python dependency and packaging strategy for installed applications.
-- The exact macOS and Linux distribution formats.
-- The frontend testing approach and any build tooling.
-
-These decisions should be resolved with small prototypes and platform tests, then recorded here or in focused supporting documents.
-
----
+1. Complete native desktop integration checks on Linux and macOS for the current lifecycle implementation.
+2. Address platform-specific issues revealed by those checks.
+3. Establish repeatable packaging for each supported platform.
+4. Document how to instantiate, customize, and distribute derived applications.
+5. Validate the abstractions by building a second, meaningfully different application.
 
 **Guiding idea:** Bedrock should be the dependable substrate beneath an application, not a framework that dictates what the application must become.
