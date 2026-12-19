@@ -227,3 +227,81 @@ def test_main_preserves_original_exception_if_cleanup_fails(monkeypatch, tmp_pat
 
     with pytest.raises(RuntimeError, match="primary startup failure"):
         launcher.main()
+
+
+
+def test_backend_monitor_logs_window_destruction_failure(caplog):
+    class DeadThread:
+        @staticmethod
+        def is_alive():
+            return False
+
+    class Server:
+        thread = DeadThread()
+        _thread_error = None
+
+    class Window:
+        def destroy(self):
+            raise RuntimeError("simulated GUI failure")
+
+    launcher._monitor_server(Window(), Server(), threading.Event())
+
+    assert "Could not close the desktop window" in caplog.text
+
+
+def test_main_stops_backend_after_normal_gui_exit(monkeypatch, tmp_path):
+    class Paths:
+        logs = tmp_path
+
+        @staticmethod
+        def ensure_writable_directories():
+            pass
+
+    class ClosedEvent:
+        callback = None
+
+        def __iadd__(self, callback):
+            self.callback = callback
+            return self
+
+    class Window:
+        def __init__(self):
+            self.events = type("Events", (), {"closed": ClosedEvent()})()
+
+    class Server:
+        instance = None
+
+        def __init__(self, settings):
+            self.stopped = False
+            self.thread = None
+            self._thread_error = None
+            Server.instance = self
+
+        def start(self):
+            return "http://127.0.0.1:12345/"
+
+        def stop(self):
+            self.stopped = True
+
+    window = Window()
+    observed = {}
+
+    def fake_start(func, args, **kwargs):
+        observed["callback"] = func
+        observed["args"] = args
+        observed["kwargs"] = kwargs
+        # Simulate the normal window-closed event before the monitor runs.
+        window.events.closed.callback()
+
+    monkeypatch.setattr(launcher.Settings, "from_environment", lambda: Settings())
+    monkeypatch.setattr(launcher.AppPaths, "for_app", lambda *args: Paths())
+    monkeypatch.setattr(launcher.logging, "basicConfig", lambda **kwargs: None)
+    monkeypatch.setattr(launcher, "LocalServer", Server)
+    monkeypatch.setattr(launcher.webview, "create_window", lambda *args, **kwargs: window)
+    monkeypatch.setattr(launcher.webview, "start", fake_start)
+
+    assert launcher.main() == 0
+    assert Server.instance is not None and Server.instance.stopped is True
+    assert observed["callback"] is launcher._monitor_server
+    assert observed["args"][0] is window
+    assert observed["args"][1] is Server.instance
