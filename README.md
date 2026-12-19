@@ -88,6 +88,14 @@ bedrock
 
 The launcher binds a socket to an available loopback port, starts Uvicorn in a background thread, verifies application readiness through the health endpoint, and then starts the PyWebView GUI loop on the main thread.
 
+To inspect the per-user directories resolved for the current environment without launching the GUI or creating those directories, run:
+
+~~~bash
+bedrock --show-paths
+~~~
+
+The command prints the configuration, data, cache, and log directories, along with the expected `application.log` file path. Environment-based application name and identifier settings are respected.
+
 While the window is open, a monitor watches for unexpected backend-thread termination and requests that the window close if the backend exits. Closing the window signals the monitor to stop, after which the launcher shuts down the backend. Shutdown is bounded and failures are reported rather than silently treated as successful cleanup.
 
 Each LocalServer instance is single-use. If startup or GUI execution fails, the launcher attempts backend cleanup while preserving the original exception if cleanup also fails.
