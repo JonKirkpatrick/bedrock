@@ -135,6 +135,7 @@ def test_build_changes_escapes_python_and_toml_strings(tmp_path):
     module_path = next(path for path in changes if path.name == "config.py")
     module = changes[module_path]
     assert 'description = "A tool for \\"structured\\" work"' in pyproject
+    assert 'forma-tool = "forma.desktop.launcher:main"' in pyproject
     assert 'APP = "Forma: A \\"Better\\" Tool"' in module
     assert 'IDENTIFIER = "forma-tool"' in module
     assert 'ENV = "FORMA_TOOL_DEBUG"' in module
@@ -166,6 +167,8 @@ def test_initialize_renames_package_and_writes_marker(tmp_path):
     initialized_package = tmp_path / "src" / settings.package
     assert (initialized_package / "config.py").is_file()
     assert not (tmp_path / "src" / TEMPLATE_PACKAGE).exists()
+    pyproject = (tmp_path / "pyproject.toml").read_text()
+    assert f'{settings.executable} = "{settings.package}.desktop.launcher:main"' in pyproject
     assert f"from {settings.package}.config import Settings" in (
         tmp_path / "tests" / "test_example.py"
     ).read_text()
