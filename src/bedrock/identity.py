@@ -17,10 +17,13 @@ class ApplicationIdentity:
     app_id: str
     description: str
     package: str
+    distribution: str
     executable: str
 
     def __post_init__(self) -> None:
-        for field_name in ("name", "app_id", "description", "package", "executable"):
+        for field_name in (
+            "name", "app_id", "description", "package", "distribution", "executable"
+        ):
             value = getattr(self, field_name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"identity.{field_name} must be a non-empty string")
@@ -28,12 +31,14 @@ class ApplicationIdentity:
             raise ValueError("identity.app_id must be a lowercase hyphen-separated identifier")
         if not re.fullmatch(r"[A-Za-z_]\w*", self.package):
             raise ValueError("identity.package must be a valid Python identifier")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", self.distribution):
+            raise ValueError("identity.distribution contains unsupported characters")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", self.executable):
             raise ValueError("identity.executable contains unsupported characters")
 
 
 def load_identity(path: Path = IDENTITY_PATH) -> ApplicationIdentity:
-    """Load the established application identity from the project record."""
+    """Load the established application identity from its authoritative record."""
     try:
         raw = tomllib.loads(path.read_text(encoding="utf-8"))
         application = raw["application"]
@@ -43,6 +48,7 @@ def load_identity(path: Path = IDENTITY_PATH) -> ApplicationIdentity:
             app_id=application["id"],
             description=application["description"],
             package=python["package"],
+            distribution=python["distribution"],
             executable=python["executable"],
         )
     except FileNotFoundError as exc:
