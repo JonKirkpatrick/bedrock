@@ -181,6 +181,8 @@ def validate_initialized_project(root: Path) -> None:
     except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError) as exc:
         raise ValueError(f"Initialized project metadata is incomplete or invalid: {exc}") from exc
 
+    if not isinstance(project.get("version"), str) or not project["version"].strip():
+        raise ValueError("pyproject.toml must define an application version")
     if project.get("name") != python.get("distribution"):
         raise ValueError("Identity distribution does not match pyproject.toml project.name")
     if scripts.get(python.get("executable")) != (
