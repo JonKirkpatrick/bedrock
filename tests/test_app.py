@@ -2,13 +2,13 @@ from fastapi.testclient import TestClient
 
 from bedrock.backend.app import create_app
 from bedrock.config import Settings
-from bedrock.identity import ApplicationIdentity
+from bedrock.identity import ApplicationIdentity, load_identity
 
 
 def test_health_endpoint_reports_application_identity():
     identity = ApplicationIdentity(
         name="Test App", app_id="test-app", description="Test",
-        package="test_app", executable="test-app",
+        package="test_app", distribution="test-distribution", executable="test-app",
     )
     app = create_app(Settings(identity=identity))
 
@@ -20,14 +20,16 @@ def test_health_endpoint_reports_application_identity():
 
 
 def test_identity_endpoint_reports_authoritative_identity():
+    identity = load_identity()
+
     with TestClient(create_app()) as client:
         response = client.get("/api/identity")
 
     assert response.status_code == 200
     assert response.json() == {
-        "name": "Bedrock Example",
-        "id": "bedrock-example",
-        "description": "A desktop application built from the Bedrock template",
+        "name": identity.name,
+        "id": identity.app_id,
+        "description": identity.description,
     }
 
 
