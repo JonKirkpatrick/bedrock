@@ -7,3 +7,11 @@ export async function getHealth() {
   }
   return response.json();
 }
+
+export async function getIdentity() {
+  const response = await fetch("/api/identity");
+  if (!response.ok) {
+    throw new Error("Identity request failed: HTTP " + response.status);
+  }
+  return response.json();
+}
