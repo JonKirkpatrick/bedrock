@@ -164,7 +164,7 @@ def build_changes(root: Path, config: InitConfig) -> dict[Path, str]:
     if pyproject != original_pyproject:
         changes[pyproject_path] = pyproject
 
-    if config.package != "bedrock":
+    if config.package != template_package:
         for path in _python_files(root):
             original = path.read_text(encoding="utf-8")
             updated = original.replace(f"{template_package}.", f"{config.package}.")
@@ -258,14 +258,14 @@ def initialize(root: Path, config: InitConfig, *, dry_run: bool = False) -> list
     old_package_dir = root / "src" / template_identity["package"]
     new_package_dir = root / "src" / config.package
 
-    if config.package != "bedrock" and new_package_dir.exists():
+    if config.package != template_identity["package"] and new_package_dir.exists():
         raise ValueError(f"Target package directory already exists: {new_package_dir}")
 
     identity_path = root / IDENTITY_PATH
     changes[identity_path] = _identity_content(config)
 
     actions = [f"Update {path.relative_to(root)}" for path in changes]
-    if config.package != "bedrock":
+    if config.package != template_identity["package"]:
         actions.append(
             f"Rename src/{template_identity['package']} to src/{config.package}"
         )
@@ -288,7 +288,7 @@ def initialize(root: Path, config: InitConfig, *, dry_run: bool = False) -> list
         for path, content in changes.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             _replace_file(path, content)
-        if config.package != "bedrock":
+        if config.package != template_identity["package"]:
             old_package_dir.rename(new_package_dir)
             renamed = True
         config_path.unlink()
