@@ -93,13 +93,34 @@ def _python_files(root: Path):
             yield path
 
 
+def _load_template_python_identity(root: Path) -> dict[str, str]:
+    """Read the template Python package, distribution, and command coordinates."""
+    try:
+        identity = tomllib.loads((root / IDENTITY_PATH).read_text(encoding="utf-8"))
+        python = identity["python"]
+        values = {
+            "package": python["package"],
+            "distribution": python["distribution"],
+            "executable": python["executable"],
+        }
+    except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError) as exc:
+        raise ValueError(f"Template identity is incomplete or invalid: {exc}") from exc
+    if not all(isinstance(value, str) and value.strip() for value in values.values()):
+        raise ValueError("Template Python identity fields must be non-empty strings")
+    return values
+
+
 def build_changes(root: Path, config: InitConfig) -> dict[Path, str]:
     """Build proposed structural changes without modifying the project."""
     pyproject_path = root / "pyproject.toml"
-    old_package_dir = root / "src" / "bedrock"
+    template_identity = _load_template_python_identity(root)
+    template_package = template_identity["package"]
+    template_distribution = template_identity["distribution"]
+    template_executable = template_identity["executable"]
+    old_package_dir = root / "src" / template_package
     if not pyproject_path.is_file():
         raise ValueError(f"Not a Bedrock project: {pyproject_path} is missing")
-    if not old_package_dir.is_dir() and config.package != "bedrock":
+    if not old_package_dir.is_dir():
         raise ValueError(f"Expected template package directory: {old_package_dir}")
 
     try:
@@ -107,16 +128,16 @@ def build_changes(root: Path, config: InitConfig) -> dict[Path, str]:
         project = project_data["project"]
         scripts = project["scripts"]
         current_distribution = project["name"]
-        current_entry_point = scripts["bedrock"]
+        current_entry_point = scripts[template_executable]
     except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError) as exc:
         raise ValueError(f"Invalid Bedrock pyproject.toml: {exc}") from exc
 
-    expected_entry_point = "bedrock.desktop.launcher:main"
+    expected_entry_point = f"{template_package}.desktop.launcher:main"
     if current_entry_point != expected_entry_point:
         raise ValueError(
             "Unexpected Bedrock console entry point; refusing to rewrite an unfamiliar project"
         )
-    if current_distribution != "bedrock-desktop-app":
+    if current_distribution != template_distribution:
         raise ValueError(
             "Unexpected Bedrock distribution name; refusing to rewrite an unfamiliar project"
         )
@@ -134,7 +155,7 @@ def build_changes(root: Path, config: InitConfig) -> dict[Path, str]:
         1,
     )
     pyproject = pyproject.replace(
-        f'bedrock = "{expected_entry_point}"',
+        f'{template_executable} = "{expected_entry_point}"',
         f'{config.executable} = "{config.package}.desktop.launcher:main"',
         1,
     )
@@ -146,7 +167,7 @@ def build_changes(root: Path, config: InitConfig) -> dict[Path, str]:
     if config.package != "bedrock":
         for path in _python_files(root):
             original = path.read_text(encoding="utf-8")
-            updated = original.replace("bedrock.", f"{config.package}.")
+            updated = original.replace(f"{template_package}.", f"{config.package}.")
             if updated != original:
                 changes[path] = updated
 
@@ -233,7 +254,8 @@ def initialize(root: Path, config: InitConfig, *, dry_run: bool = False) -> list
         raise ValueError(f"One-time initialization input is missing: {config_path.name}")
 
     changes = build_changes(root, config)
-    old_package_dir = root / "src" / "bedrock"
+    template_identity = _load_template_python_identity(root)
+    old_package_dir = root / "src" / template_identity["package"]
     new_package_dir = root / "src" / config.package
 
     if config.package != "bedrock" and new_package_dir.exists():
@@ -244,7 +266,9 @@ def initialize(root: Path, config: InitConfig, *, dry_run: bool = False) -> list
 
     actions = [f"Update {path.relative_to(root)}" for path in changes]
     if config.package != "bedrock":
-        actions.append(f"Rename src/bedrock to src/{config.package}")
+        actions.append(
+            f"Rename src/{template_identity['package']} to src/{config.package}"
+        )
     actions.extend(
         [
             "Remove bedrock-init.toml after successful initialization",
