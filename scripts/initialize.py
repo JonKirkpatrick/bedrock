@@ -90,7 +90,8 @@ def build_changes(root: Path, config: InitConfig) -> dict[Path, str]:
             continue
         if any(part in {".git", ".venv", "__pycache__"} for part in path.parts):
             continue
-        if path == CONFIG_PATH or path.name == "bedrock-init.toml":\n            continue\n        original = path.read_text(encoding="utf-8")
+        if path == CONFIG_PATH or path.name == "bedrock-init.toml":
+            continue
         updated = original
 
         if path == pyproject:
@@ -159,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     if not actions:
         print("  (no changes)")
     if args.dry_run:
-        print("\\nDry run only; no files were modified.")
+        print("\nDry run only; no files were modified.")
     return 0
 
 
