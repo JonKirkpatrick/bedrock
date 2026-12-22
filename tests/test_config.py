@@ -13,7 +13,16 @@ def test_loads_authoritative_identity():
     assert identity.executable == "bedrock"
 
 
-def test_settings_use_authoritative_identity():
+def test_settings_use_authoritative_identity(monkeypatch):
+    for name in (
+        "BEDROCK_DEBUG",
+        "BEDROCK_WINDOW_WIDTH",
+        "BEDROCK_WINDOW_HEIGHT",
+        "BEDROCK_STARTUP_TIMEOUT",
+        "BEDROCK_SHUTDOWN_TIMEOUT",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
     settings = Settings.from_environment()
 
     assert settings.app_name == "Bedrock Example"
