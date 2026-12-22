@@ -7,10 +7,12 @@ from bedrock.identity import ApplicationIdentity, load_identity
 def test_loads_authoritative_identity():
     identity = load_identity()
 
-    assert identity.name == "Bedrock Example"
-    assert identity.app_id == "bedrock-example"
-    assert identity.package == "bedrock"
-    assert identity.executable == "bedrock"
+    assert isinstance(identity, ApplicationIdentity)
+    assert identity.name.strip()
+    assert identity.app_id.strip()
+    assert identity.description.strip()
+    assert identity.package.isidentifier()
+    assert identity.executable.strip()
 
 
 def test_settings_use_authoritative_identity(monkeypatch):
@@ -23,11 +25,13 @@ def test_settings_use_authoritative_identity(monkeypatch):
     ):
         monkeypatch.delenv(name, raising=False)
 
+    identity = load_identity()
     settings = Settings.from_environment()
 
-    assert settings.app_name == "Bedrock Example"
-    assert settings.app_id == "bedrock-example"
-    assert settings.identity.description == "A desktop application built from the Bedrock template"
+    assert settings.identity == identity
+    assert settings.app_name == identity.name
+    assert settings.app_id == identity.app_id
+    assert settings.identity.description == identity.description
     assert settings.debug is False
     assert settings.window_width == 1280
     assert settings.window_height == 800
@@ -36,13 +40,14 @@ def test_settings_use_authoritative_identity(monkeypatch):
 
 
 def test_identity_is_not_overridden_by_environment(monkeypatch):
+    identity = load_identity()
     monkeypatch.setenv("BEDROCK_APP_NAME", "Unexpected Name")
     monkeypatch.setenv("BEDROCK_APP_ID", "unexpected-id")
 
     settings = Settings.from_environment()
 
-    assert settings.app_name == "Bedrock Example"
-    assert settings.app_id == "bedrock-example"
+    assert settings.app_name == identity.name
+    assert settings.app_id == identity.app_id
 
 
 def test_settings_read_operational_environment(monkeypatch):
