@@ -36,7 +36,7 @@ class Settings:
             raise ValueError("shutdown_timeout_seconds must be a positive finite number")
 
     @classmethod
-    def from_environment(cls) -> "Settings":
+    def from_environment(cls) -> Settings:
         """Build settings from environment variables, with safe defaults."""
         return cls(
             app_name=os.getenv("BEDROCK_APP_NAME", DEFAULT_APP_NAME),
