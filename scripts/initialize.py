@@ -191,6 +191,14 @@ def validate_initialized_project(root: Path) -> None:
         raise ValueError("Identity package does not match the src package directory")
     if not all(application.get(key) for key in ("name", "id", "description")):
         raise ValueError("Application identity fields must be populated")
+    if not isinstance(python.get("package"), str) or not PACKAGE_PATTERN.fullmatch(python["package"]):
+        raise ValueError("Identity package must be a valid Python identifier")
+    if not isinstance(python.get("distribution"), str) or not DIST_NAME_PATTERN.fullmatch(python["distribution"]):
+        raise ValueError("Identity distribution contains unsupported characters")
+    if not isinstance(python.get("executable"), str) or not DIST_NAME_PATTERN.fullmatch(python["executable"]):
+        raise ValueError("Identity executable contains unsupported characters")
+    if not isinstance(application.get("id"), str) or not APP_ID_PATTERN.fullmatch(application["id"]):
+        raise ValueError("Application ID must be a lowercase hyphen-separated identifier")
     if bedrock.get("metadata_schema_version") != 1:
         raise ValueError("Unsupported Bedrock metadata schema version")
     version = bedrock.get("version")
