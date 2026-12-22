@@ -19,7 +19,8 @@ The template owns the recurring application infrastructure. Each application own
 ├── src/bedrock/
 │   ├── backend/       # FastAPI application factory
 │   ├── desktop/       # PyWebView launcher and local server lifecycle
-│   ├── config.py      # Environment-based runtime settings
+│   ├── config.py      # Operational runtime settings
+│   ├── identity.py    # Authoritative application identity
 │   └── paths.py       # Per-user OS-aware writable directories
 ├── frontend/
 │   ├── index.html
@@ -94,7 +95,7 @@ To inspect the per-user directories resolved for the current environment without
 bedrock --show-paths
 ~~~
 
-The command prints the configuration, data, cache, and log directories, along with the expected `application.log` file path. Environment-based application name and identifier settings are respected.
+The command prints the configuration, data, cache, and log directories, along with the expected `application.log` file path. Application name and identifier come from `.bedrock/identity.toml`.
 
 While the window is open, a monitor watches for unexpected backend-thread termination and requests that the window close if the backend exits. Closing the window signals the monitor to stop, after which the launcher shuts down the backend. Shutdown is bounded and failures are reported rather than silently treated as successful cleanup.
 
@@ -108,12 +109,12 @@ Verify native launch, frontend/API communication, normal window-close cleanup, a
 
 ## Configuration
 
-Runtime configuration is supplied through environment variables:
+Application identity is established in `.bedrock/identity.toml`. The runtime reads its application name, identifier, description, Python package, and executable from this authoritative record. Identity is not overridden through environment variables.
+
+Operational runtime configuration is supplied through environment variables:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| BEDROCK_APP_NAME | Bedrock Example | Window and OS application name |
-| BEDROCK_APP_ID | bedrock-example | Stable identifier for per-user directories |
 | BEDROCK_DEBUG | false | Enable debug logging and webview debugging |
 | BEDROCK_WINDOW_WIDTH | 1280 | Initial window width |
 | BEDROCK_WINDOW_HEIGHT | 800 | Initial window height |
@@ -132,7 +133,7 @@ Tests exercise configuration validation, FastAPI construction, the health endpoi
 
 ## Customizing the template
 
-1. Change the default application name and identifier in the Bedrock configuration or set the corresponding environment variables.
+1. Set the desired application identity in `bedrock-init.toml`, then run the initializer. It writes the established identity to `.bedrock/identity.toml`.
 2. Replace the starter frontend in frontend/.
 3. Add application routes and services to the backend.
 4. Add application-specific settings without coupling them to Bedrock infrastructure.

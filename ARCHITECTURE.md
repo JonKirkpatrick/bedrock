@@ -82,11 +82,13 @@ The backend can also be run directly with Uvicorn for browser-based development 
 
 The current template separates the desktop launcher, backend application factory, frontend assets, tests, and documentation.
 
-A derived application adapts its application identity, FastAPI routes and services, frontend, application-specific settings, and tests. Optional application startup and shutdown hooks should be introduced when concrete application requirements establish their shape.
+A derived application establishes its identity through the initializer, which writes `.bedrock/identity.toml`; the runtime and frontend consume that record rather than maintaining independent display-name and application-ID defaults. A derived application also adapts its FastAPI routes and services, frontend, application-specific settings, and tests. Optional application startup and shutdown hooks should be introduced when concrete application requirements establish their shape.
 
-## 5. Configuration and filesystem
+## 5. Identity, configuration, and filesystem
 
-Runtime settings are currently supplied through environment variables and validated by the Bedrock settings model. They include application identity, debug mode, window dimensions, and startup and shutdown timeouts.
+Established application identity is stored in `.bedrock/identity.toml` and loaded as an immutable `ApplicationIdentity` by the runtime. It is the source for the display name, stable application ID, description, Python package name, and executable name. Identity is not overridden through environment variables. The initializer writes this record when it transforms a repository; future rebranding must update it through an explicit operation.
+
+Operational runtime settings are supplied through environment variables and validated by the Bedrock settings model. They include debug mode, window dimensions, and startup and shutdown timeouts. The `BEDROCK_` namespace remains a framework-level convention rather than being rewritten for each derived application.
 
 Bedrock uses platformdirs to resolve per-user configuration, persistent data, cache, and log locations. Applications must not assume the current working directory is the repository root or that writable data belongs beside installed resources. Cleanup must not delete persistent user data.
 

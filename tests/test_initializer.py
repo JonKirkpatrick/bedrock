@@ -127,6 +127,12 @@ def test_initialize_renames_package_and_writes_marker(tmp_path):
         tmp_path / "tests" / "test_example.py"
     ).read_text()
     assert (tmp_path / ".bedrock-initialized").read_text() == "initialized\n"
+    identity = (tmp_path / ".bedrock" / "identity.toml").read_text()
+    assert 'name = "Forma: A \\"Better\\" Tool"' in identity
+    assert 'id = "forma-tool"' in identity
+    assert 'package = "forma"' in identity
+    assert 'executable = "forma-tool"' in identity
+    assert any("identity.toml" in action for action in actions)
     assert any("Create .bedrock-initialized" in action for action in actions)
     frontend = (tmp_path / "frontend" / "index.html").read_text()
     assert "<title>Forma: A \"Better\" Tool</title>" in frontend
