@@ -15,10 +15,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "bedrock-init.toml"
-PACKAGE_DIR = ROOT / "src" / "bedrock"
-PYPROJECT_PATH = ROOT / "pyproject.toml"
+
+
 TEXT_SUFFIXES = {".py", ".toml", ".md", ".yml", ".yaml", ".ini", ".cfg"}
-PACKAGE_PATTERN = re.compile(r"^[A-Za-z_]\\w*$")
+PACKAGE_PATTERN = re.compile(r"^[A-Za-z_]\w*$")
 EXECUTABLE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
 
