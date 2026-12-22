@@ -172,15 +172,30 @@ def initialize(root: Path, config: InitConfig, *, dry_run: bool = False) -> list
     actions = [f"Update {path.relative_to(root)}" for path in changes]
     if config.package != "bedrock":
         actions.append(f"Rename src/bedrock to src/{config.package}")
+    identity_path = root / ".bedrock" / "identity.toml"
+    identity_content = (
+        "# Authoritative application identity. Updated only by initialization or rebranding.\n\n"
+        "[application]\n"
+        f"name = {json.dumps(config.app_name)}\n"
+        f"id = {json.dumps(config.app_id)}\n"
+        f"description = {json.dumps(config.description)}\n\n"
+        "[python]\n"
+        f"package = {json.dumps(config.package)}\n"
+        f"executable = {json.dumps(config.executable)}\n"
+    )
+    changes[identity_path] = identity_content
+    actions.append("Write .bedrock/identity.toml (authoritative application identity)")
     actions.append(f"Create {marker.name}")
 
     if dry_run:
         return actions
 
-    originals = {path: path.read_bytes() for path in changes}
+    originals = {path: path.read_bytes() for path in changes if path.exists()}
+    created_paths = {path for path in changes if not path.exists()}
     renamed = False
     try:
         for path, content in changes.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
             _replace_file(path, content)
         if config.package != "bedrock":
             old_package_dir.rename(new_package_dir)
@@ -189,6 +204,8 @@ def initialize(root: Path, config: InitConfig, *, dry_run: bool = False) -> list
     except Exception:
         for path, content in originals.items():
             path.write_bytes(content)
+        for path in created_paths:
+            path.unlink(missing_ok=True)
         if renamed:
             new_package_dir.rename(old_package_dir)
         marker.unlink(missing_ok=True)
