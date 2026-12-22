@@ -19,7 +19,7 @@ CONFIG_PATH = ROOT / "bedrock-init.toml"
 MARKER_PATH = ROOT / ".bedrock-initialized"
 
 TEXT_SUFFIXES = {".py", ".toml", ".md", ".yml", ".yaml", ".ini", ".cfg"}
-PACKAGE_PATTERN = re.compile(r"^[A-Za-z_]\\w*$")
+PACKAGE_PATTERN = re.compile(r"^[A-Za-z_]\w*$")
 EXECUTABLE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
 
@@ -169,7 +169,7 @@ def initialize(root: Path, config: InitConfig, *, dry_run: bool = False) -> list
         if config.package != "bedrock":
             old_package_dir.rename(new_package_dir)
             renamed = True
-        marker.write_text("initialized\\n", encoding="utf-8")
+        marker.write_text("initialized\n", encoding="utf-8")
     except Exception:
         for path, content in originals.items():
             path.write_bytes(content)
@@ -201,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     if not actions:
         print("  (no changes)")
     if args.dry_run:
-        print("\\nDry run only; no files were modified.")
+        print("\nDry run only; no files were modified.")
     return 0
 
 
