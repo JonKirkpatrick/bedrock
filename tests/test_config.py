@@ -12,6 +12,7 @@ def test_loads_authoritative_identity():
     assert identity.app_id.strip()
     assert identity.description.strip()
     assert identity.package.isidentifier()
+    assert identity.distribution.strip()
     assert identity.executable.strip()
 
 
@@ -31,7 +32,6 @@ def test_settings_use_authoritative_identity(monkeypatch):
     assert settings.identity == identity
     assert settings.app_name == identity.name
     assert settings.app_id == identity.app_id
-    assert settings.identity.description == identity.description
     assert settings.debug is False
     assert settings.window_width == 1280
     assert settings.window_height == 800
@@ -97,5 +97,5 @@ def test_identity_rejects_invalid_identifiers():
     with pytest.raises(ValueError, match="app_id"):
         ApplicationIdentity(
             name="Example", app_id="Bad_ID", description="Example",
-            package="example", executable="example",
+            package="example", distribution="example-dist", executable="example",
         )
