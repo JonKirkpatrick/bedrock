@@ -24,6 +24,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def health() -> dict[str, str]:
         return {"status": "ok", "application": settings.app_id}
 
+    @app.get("/api/identity", tags=["system"])
+    async def identity() -> dict[str, str]:
+        return {
+            "name": settings.identity.name,
+            "id": settings.identity.app_id,
+            "description": settings.identity.description,
+        }
+
     @app.get("/", include_in_schema=False)
     async def index() -> FileResponse:
         return FileResponse(FRONTEND_DIR / "index.html")
