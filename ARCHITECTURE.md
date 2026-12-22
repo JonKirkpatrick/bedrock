@@ -1,7 +1,7 @@
 # Bedrock Architecture
 
-> **Status:** Implemented runtime foundation; packaging and platform integration remain under validation  
-> **Last updated:** 2026-12-19
+> **Status:** Runtime foundation and initialization implemented; packaging and platform integration remain under validation  
+> **Last updated:** 2026-12-22
 
 Bedrock is a reusable GitHub project template for cross-platform desktop applications built with Python, FastAPI, PyWebView, and standard web technologies. It provides recurring infrastructure while each application owns its domain logic, interface, API behaviour, and data model.
 
@@ -82,11 +82,25 @@ The backend can also be run directly with Uvicorn for browser-based development 
 
 The current template separates the desktop launcher, backend application factory, frontend assets, tests, and documentation.
 
-A derived application establishes its identity through the initializer, which writes `.bedrock/identity.toml`; the runtime and frontend consume that record rather than maintaining independent display-name and application-ID defaults. A derived application also adapts its FastAPI routes and services, frontend, application-specific settings, and tests. Optional application startup and shutdown hooks should be introduced when concrete application requirements establish their shape.
+A derived application establishes its identity through the one-time initializer, which writes `.bedrock/identity.toml`; the runtime and frontend consume that record rather than maintaining independent display-name and application-ID defaults. The initializer renames the Python package, updates Python imports and the console entry point, and removes its one-time input file after successful validation. A derived application also adapts its FastAPI routes and services, frontend, application-specific settings, and tests.
 
-## 5. Identity, configuration, and filesystem
+## 5. Identity, configuration, versioning, and filesystem
 
-Established application identity is stored in `.bedrock/identity.toml` and loaded as an immutable `ApplicationIdentity` by the runtime. It is the source for the display name, stable application ID, description, Python package name, and executable name. Identity is not overridden through environment variables. The initializer writes this record when it transforms a repository; future rebranding must update it through an explicit operation.
+Established application identity is stored in `.bedrock/identity.toml` and loaded as an immutable `ApplicationIdentity` by the runtime. It is the source for the display name, stable application ID, description, Python import package, Python distribution name, and console executable. Identity is not overridden through environment variables.
+
+The Python import package, distribution name, and console executable are deliberately distinct:
+- **Package** determines the import namespace and `src/<package>` directory.
+- **Distribution** is the name used by Python packaging tools in `pyproject.toml`.
+- **Executable** is the command installed by the `[project.scripts]` entry point.
+
+The one-time `bedrock-init.toml` file supplies initial values. After initialization, the authoritative identity record is retained and the input file is removed. The initializer validates that the identity agrees with `pyproject.toml`, the source package directory, and the console entry point. A marker prevents accidental repeat initialization.
+
+Versioning separates three concepts:
+- `[project].version` in `pyproject.toml` is the derived application's own version.
+- `[bedrock].version` in `.bedrock/metadata.toml` records the Bedrock template baseline from which the application was created.
+- `metadata_schema_version` identifies the format of the Bedrock metadata file.
+
+The initial application and template baseline versions are both `0.1.0`; they evolve independently. The initial metadata schema version is `1`. This records provenance but does not implement template updates.
 
 Operational runtime settings are supplied through environment variables and validated by the Bedrock settings model. They include debug mode, window dimensions, and startup and shutdown timeouts. The `BEDROCK_` namespace remains a framework-level convention rather than being rewritten for each derived application.
 
@@ -118,7 +132,7 @@ Windows is not part of the initial commitment. Support should only be claimed af
 
 ## 9. Testing strategy
 
-The automated suite currently covers configuration validation, FastAPI construction and routes, frontend asset serving, local server startup/readiness/shutdown, malformed health responses, backend-thread supervision logic, and preservation of primary exceptions during cleanup.
+The automated suite covers configuration validation, FastAPI construction and routes, frontend asset serving, local server startup/readiness/shutdown, malformed health responses, backend-thread supervision logic, preservation of primary exceptions during cleanup, and initialization transformations and validation.
 
 The automated tests do not launch a native PyWebView window. They cannot prove that the GUI backend supports the monitor's cross-thread window-destruction call on a given operating system.
 
