@@ -219,6 +219,27 @@ def test_initialize_refuses_to_overwrite_existing_package(tmp_path):
         initialize(tmp_path, config())
 
 
+def test_initialization_rolls_back_if_post_write_validation_fails(tmp_path, monkeypatch):
+    make_project(tmp_path)
+    original_pyproject = (tmp_path / "pyproject.toml").read_text()
+    original_source = (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_text()
+
+    def fail_validation(root):
+        raise ValueError("simulated validation failure")
+
+    monkeypatch.setattr("scripts.initialize.validate_initialized_project", fail_validation)
+
+    with pytest.raises(ValueError, match="simulated validation failure"):
+        initialize(tmp_path, config())
+
+    assert (tmp_path / "pyproject.toml").read_text() == original_pyproject
+    assert (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_text() == original_source
+    assert (tmp_path / "bedrock-init.toml").is_file()
+    assert not (tmp_path / "src" / config().package).exists()
+    assert not (tmp_path / ".bedrock-initialized").exists()
+    assert not (tmp_path / ".bedrock" / "identity.toml").exists()
+
+
 @pytest.mark.parametrize(
     ("mutate", "message"),
     [
