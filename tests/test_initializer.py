@@ -54,7 +54,7 @@ def make_project(root: Path):
         f"APP = {json.dumps(TEMPLATE_APP_NAME)}\n"
         f"IDENTIFIER = {json.dumps(TEMPLATE_APP_ID)}\n"
         f"ENV = {json.dumps(TEMPLATE_ENV_PREFIX + 'DEBUG')}\n"
-        "from bedrock.identity import ApplicationIdentity\n",
+        f"from {TEMPLATE_PACKAGE}.identity import ApplicationIdentity\n",
         encoding="utf-8",
     )
     (root / "tests" / "test_example.py").write_text(
