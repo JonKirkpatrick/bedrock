@@ -109,7 +109,9 @@ Verify native launch, frontend/API communication, normal window-close cleanup, a
 
 ## Configuration
 
-Application identity is established in `.bedrock/identity.toml`. The runtime reads its application name, identifier, description, Python package, and executable from this authoritative record. Identity is not overridden through environment variables.\n\nOperational runtime configuration is supplied through environment variables:
+Application identity is established in `.bedrock/identity.toml`. The runtime reads its application name, identifier, description, Python package, and executable from this authoritative record. Identity is not overridden through environment variables.
+
+Operational runtime configuration is supplied through environment variables:
 
 | Variable | Default | Purpose |
 |---|---|---|
