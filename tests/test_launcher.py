@@ -16,7 +16,7 @@ def test_local_server_starts_serves_health_and_stops():
         Settings(
             identity=ApplicationIdentity(
                 name="Lifecycle Test", app_id="lifecycle-test", description="Test",
-                package="lifecycle_test", executable="lifecycle-test",
+                package="lifecycle_test", distribution="lifecycle-test-dist", executable="lifecycle-test",
             ),
             startup_timeout_seconds=3,
             shutdown_timeout_seconds=3,
@@ -327,7 +327,7 @@ def test_main_show_paths_prints_resolved_directories(monkeypatch, tmp_path, caps
         "from_environment",
         lambda: Settings(identity=ApplicationIdentity(
             name="Path Test", app_id="path-test", description="Test",
-            package="path_test", executable="path-test",
+            package="path_test", distribution="path-test-dist", executable="path-test",
         )),
     )
     monkeypatch.setattr(launcher.AppPaths, "for_app", lambda *args: Paths())

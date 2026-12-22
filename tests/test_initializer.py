@@ -1,13 +1,18 @@
 from pathlib import Path
 import json
+import tomllib
 
 import pytest
 
-from scripts.initialize import InitConfig, build_changes, initialize, load_config
+from scripts.initialize import (
+    InitConfig,
+    build_changes,
+    initialize,
+    load_config,
+    validate_initialized_project,
+)
 
 
-# Keep fixture tokens assembled so the initializer cannot rewrite its own
-# pristine-template fixture when this test module is part of an initialized app.
 TEMPLATE_PACKAGE = "bed" + "rock"
 TEMPLATE_APP_NAME = "Bedrock" + " Example"
 TEMPLATE_APP_ID = "bedrock" + "-example"
@@ -23,6 +28,7 @@ def config(**overrides):
         "app_id": "forma-tool",
         "description": "A tool for \"structured\" work",
         "package": "forma",
+        "distribution": "forma-distribution",
         "executable": "forma-tool",
     }
     values.update(overrides)
@@ -34,10 +40,12 @@ def make_project(root: Path):
     package_dir.mkdir(parents=True)
     (root / "tests").mkdir()
     (root / "frontend").mkdir()
+    (root / ".bedrock").mkdir()
     (root / "pyproject.toml").write_text(
         "[project]\n"
         f"name = {json.dumps(TEMPLATE_DISTRIBUTION)}\n"
         f"description = {json.dumps(TEMPLATE_DESCRIPTION)}\n"
+        'version = "0.1.0"\n'
         "[project.scripts]\n"
         f"{TEMPLATE_PACKAGE} = {json.dumps(TEMPLATE_PACKAGE + '.desktop.launcher:main')}\n",
         encoding="utf-8",
@@ -45,7 +53,8 @@ def make_project(root: Path):
     (package_dir / "config.py").write_text(
         f"APP = {json.dumps(TEMPLATE_APP_NAME)}\n"
         f"IDENTIFIER = {json.dumps(TEMPLATE_APP_ID)}\n"
-        f"ENV = {json.dumps(TEMPLATE_ENV_PREFIX + 'DEBUG')}\n",
+        f"ENV = {json.dumps(TEMPLATE_ENV_PREFIX + 'DEBUG')}\n"
+        f"from {TEMPLATE_PACKAGE}.identity import ApplicationIdentity\n",
         encoding="utf-8",
     )
     (root / "tests" / "test_example.py").write_text(
@@ -57,19 +66,10 @@ def make_project(root: Path):
         '<html lang="en">\n'
         "  <head>\n"
         '    <meta charset="utf-8" />\n'
-        '    <meta name="viewport" content="width=device-width, initial-scale=1" />\n'
-        '    <meta name="color-scheme" content="light dark" />\n'
         f"    <title>{TEMPLATE_APP_NAME}</title>\n"
-        '    <link rel="stylesheet" href="/assets/styles.css" />\n'
-        '    <script type="module" src="/assets/app.js"></script>\n'
         "  </head>\n"
         "  <body>\n"
-        '    <main class="shell">\n'
-        f'      <p class="eyebrow">{TEMPLATE_EYEBROW}</p>\n'
-        '      <h1>Build something good.</h1>\n'
-        '      <p class="intro">Your desktop application starts here.</p>\n'
-        '      <p id="backend-status" role="status">Checking local service…</p>\n'
-        "    </main>\n"
+        f'    <p class="eyebrow">{TEMPLATE_EYEBROW}</p>\n'
         "  </body>\n"
         "</html>\n",
         encoding="utf-8",
@@ -77,24 +77,36 @@ def make_project(root: Path):
     (root / "bedrock-init.toml").write_text(
         '[application]\nname = "Example"\nid = "example"\n'
         'description = "Example"\n[python]\npackage = "example"\n'
-        'executable = "example"\n',
+        'distribution = "example-dist"\nexecutable = "example"\n',
+        encoding="utf-8",
+    )
+    (root / ".bedrock" / "metadata.toml").write_text(
+        '[bedrock]\nmetadata_schema_version = 1\nversion = "0.1.0"\n',
+        encoding="utf-8",
+    )
+    (root / ".bedrock" / "identity.toml").write_text(
+        '[application]\nname = "Bedrock Example"\nid = "bedrock-example"\n'
+        'description = "A desktop application built from the Bedrock template"\n'
+        '[python]\npackage = "bedrock"\ndistribution = "bedrock-desktop-app"\n'
+        'executable = "bedrock"\n',
         encoding="utf-8",
     )
 
 
-def test_load_config_validates_and_derives_environment_prefix(tmp_path):
+def test_load_config_validates_identifiers_and_distribution(tmp_path):
     path = tmp_path / "bedrock-init.toml"
     path.write_text(
         '[application]\nname = "My App"\nid = "my-app"\n'
         'description = "A test"\n[python]\npackage = "my_app"\n'
-        'executable = "my-app"\n',
+        'distribution = "my-distribution"\nexecutable = "my-app"\n',
         encoding="utf-8",
     )
 
     loaded = load_config(path)
 
     assert loaded.package == "my_app"
-    assert loaded.environment_prefix == "MY_APP"
+    assert loaded.distribution == "my-distribution"
+    assert loaded.executable == "my-app"
 
 
 @pytest.mark.parametrize(
@@ -102,6 +114,7 @@ def test_load_config_validates_and_derives_environment_prefix(tmp_path):
     [
         ("package", "not-valid"),
         ("package", "1package"),
+        ("distribution", "bad name"),
         ("executable", "bad name"),
         ("app_id", "Bad_ID"),
     ],
@@ -113,13 +126,14 @@ def test_load_config_rejects_invalid_identifiers(tmp_path, field, value):
         "app_id": "example",
         "description": "Example",
         "package": "example",
+        "distribution": "example-dist",
         "executable": "example",
     }
     data[field] = value
     path.write_text(
         f'[application]\nname = "{data["app_name"]}"\nid = "{data["app_id"]}"\n'
         f'description = "{data["description"]}"\n[python]\npackage = "{data["package"]}"\n'
-        f'executable = "{data["executable"]}"\n',
+        f'distribution = "{data["distribution"]}"\nexecutable = "{data["executable"]}"\n',
         encoding="utf-8",
     )
 
@@ -127,39 +141,38 @@ def test_load_config_rejects_invalid_identifiers(tmp_path, field, value):
         load_config(path)
 
 
-def test_build_changes_escapes_python_and_toml_strings(tmp_path):
+def test_build_changes_only_rewrites_structural_python_and_packaging_identity(tmp_path):
     make_project(tmp_path)
 
     changes = build_changes(tmp_path, config())
 
     pyproject = changes[tmp_path / "pyproject.toml"]
-    module_path = next(path for path in changes if path.name == "config.py")
-    module = changes[module_path]
+    assert 'name = "forma-distribution"' in pyproject
     assert 'description = "A tool for \\"structured\\" work"' in pyproject
     assert 'forma-tool = "forma.desktop.launcher:main"' in pyproject
-    assert 'APP = "Forma: A \\"Better\\" Tool"' in module
-    assert 'IDENTIFIER = "forma-tool"' in module
-    assert 'ENV = "FORMA_TOOL_DEBUG"' in module
-    frontend = changes[tmp_path / "frontend" / "index.html"]
-    assert '<title>Forma: A "Better" Tool</title>' in frontend
-    assert '<p class="eyebrow">FORMA: A "BETTER" TOOL</p>' in frontend
+    module = changes[tmp_path / "src" / TEMPLATE_PACKAGE / "config.py"]
+    assert 'from forma.identity import ApplicationIdentity' in module
+    assert f'APP = {json.dumps(TEMPLATE_APP_NAME)}' in module
+    assert f'IDENTIFIER = {json.dumps(TEMPLATE_APP_ID)}' in module
+    assert f'ENV = {json.dumps(TEMPLATE_ENV_PREFIX + "DEBUG")}' in module
+    assert tmp_path / "frontend" / "index.html" not in changes
 
 
 def test_dry_run_does_not_modify_project(tmp_path):
     make_project(tmp_path)
     before = (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_text()
+    config_before = (tmp_path / "bedrock-init.toml").read_text()
 
     actions = initialize(tmp_path, config(), dry_run=True)
 
-    assert any(
-        f"Rename src/{TEMPLATE_PACKAGE} to src/{config().package}" in action
-        for action in actions
-    )
+    assert any("Rename src/bedrock to src/forma" in action for action in actions)
+    assert any("Remove bedrock-init.toml" in action for action in actions)
     assert (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_text() == before
+    assert (tmp_path / "bedrock-init.toml").read_text() == config_before
     assert not (tmp_path / ".bedrock-initialized").exists()
 
 
-def test_initialize_renames_package_and_writes_marker(tmp_path):
+def test_initialize_renames_package_writes_identity_and_removes_input(tmp_path):
     make_project(tmp_path)
     settings = config()
 
@@ -168,22 +181,34 @@ def test_initialize_renames_package_and_writes_marker(tmp_path):
     initialized_package = tmp_path / "src" / settings.package
     assert (initialized_package / "config.py").is_file()
     assert not (tmp_path / "src" / TEMPLATE_PACKAGE).exists()
-    pyproject = (tmp_path / "pyproject.toml").read_text()
-    assert f'{settings.executable} = "{settings.package}.desktop.launcher:main"' in pyproject
+    assert not (tmp_path / "bedrock-init.toml").exists()
+    pyproject = tomllib.loads((tmp_path / "pyproject.toml").read_text())
+    assert pyproject["project"]["name"] == settings.distribution
+    assert pyproject["project"]["version"] == "0.1.0"
+    assert pyproject["project"]["scripts"] == {
+        settings.executable: f"{settings.package}.desktop.launcher:main"
+    }
     assert f"from {settings.package}.config import Settings" in (
         tmp_path / "tests" / "test_example.py"
     ).read_text()
+    assert f"from {settings.package}.identity import ApplicationIdentity" in (
+        initialized_package / "config.py"
+    ).read_text()
+
+    identity = tomllib.loads((tmp_path / ".bedrock" / "identity.toml").read_text())
+    assert identity["application"]["name"] == settings.app_name
+    assert identity["application"]["id"] == settings.app_id
+    assert identity["python"] == {
+        "package": settings.package,
+        "distribution": settings.distribution,
+        "executable": settings.executable,
+    }
+    metadata = tomllib.loads((tmp_path / ".bedrock" / "metadata.toml").read_text())
+    assert metadata["bedrock"] == {"metadata_schema_version": 1, "version": "0.1.0"}
     assert (tmp_path / ".bedrock-initialized").read_text() == "initialized\n"
-    identity = (tmp_path / ".bedrock" / "identity.toml").read_text()
-    assert 'name = "Forma: A \\"Better\\" Tool"' in identity
-    assert 'id = "forma-tool"' in identity
-    assert f'package = "{settings.package}"' in identity
-    assert f'executable = "{settings.executable}"' in identity
     assert any("identity.toml" in action for action in actions)
-    assert any("Create .bedrock-initialized" in action for action in actions)
-    frontend = (tmp_path / "frontend" / "index.html").read_text()
-    assert '<title>Forma: A "Better" Tool</title>' in frontend
-    assert '<p class="eyebrow">FORMA: A "BETTER" TOOL</p>' in frontend
+    assert any("Remove bedrock-init.toml" in action for action in actions)
+    validate_initialized_project(tmp_path)
 
 
 def test_initialize_refuses_to_run_twice(tmp_path):
@@ -200,3 +225,45 @@ def test_initialize_refuses_to_overwrite_existing_package(tmp_path):
 
     with pytest.raises(ValueError, match="already exists"):
         initialize(tmp_path, config())
+
+
+def test_initialization_rolls_back_if_post_write_validation_fails(tmp_path, monkeypatch):
+    make_project(tmp_path)
+    original_pyproject = (tmp_path / "pyproject.toml").read_text()
+    original_source = (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_text()
+
+    def fail_validation(root):
+        raise ValueError("simulated validation failure")
+
+    monkeypatch.setattr("scripts.initialize.validate_initialized_project", fail_validation)
+
+    with pytest.raises(ValueError, match="simulated validation failure"):
+        initialize(tmp_path, config())
+
+    assert (tmp_path / "pyproject.toml").read_text() == original_pyproject
+    assert (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_text() == original_source
+    assert (tmp_path / "bedrock-init.toml").is_file()
+    assert not (tmp_path / "src" / config().package).exists()
+    assert not (tmp_path / ".bedrock-initialized").exists()
+    assert not (tmp_path / ".bedrock" / "identity.toml").exists()
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda root: (root / "pyproject.toml").write_text(
+            '[project]\nname = "wrong-dist"\nversion = "0.1.0"\n'
+            '[project.scripts]\nforma-tool = "forma.desktop.launcher:main"\n'
+        ), "distribution"),
+        (lambda root: (root / ".bedrock" / "metadata.toml").write_text(
+            '[bedrock]\nmetadata_schema_version = 99\nversion = "0.1.0"\n'
+        ), "schema version"),
+    ],
+)
+def test_validation_rejects_inconsistent_or_unsupported_metadata(tmp_path, mutate, message):
+    make_project(tmp_path)
+    initialize(tmp_path, config())
+    mutate(tmp_path)
+
+    with pytest.raises(ValueError, match=message):
+        validate_initialized_project(tmp_path)

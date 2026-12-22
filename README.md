@@ -16,18 +16,18 @@ The template owns the recurring application infrastructure. Each application own
 
 ~~~text
 .
+├── .bedrock/
+│   ├── identity.toml   # Established application identity
+│   └── metadata.toml   # Bedrock template provenance and metadata schema
 ├── src/bedrock/
-│   ├── backend/       # FastAPI application factory
-│   ├── desktop/       # PyWebView launcher and local server lifecycle
-│   ├── config.py      # Operational runtime settings
-│   ├── identity.py    # Authoritative application identity
-│   └── paths.py       # Per-user OS-aware writable directories
+│   ├── backend/        # FastAPI application factory
+│   ├── desktop/        # PyWebView launcher and local server lifecycle
+│   ├── config.py       # Operational runtime settings
+│   ├── identity.py     # Authoritative application identity
+│   └── paths.py        # Per-user OS-aware writable directories
+├── scripts/
+│   └── initialize.py
 ├── frontend/
-│   ├── index.html
-│   └── assets/
-│       ├── api.js     # Frontend HTTP client
-│       ├── app.js     # Frontend entry point
-│       └── styles.css
 ├── tests/
 ├── ARCHITECTURE.md
 └── pyproject.toml
@@ -107,14 +107,23 @@ The automated test suite does not launch a native window. After changing the des
 
 Verify native launch, frontend/API communication, normal window-close cleanup, and immediate relaunch. The backend monitor's unit test does not prove that cross-thread window destruction works with every platform GUI backend.
 
-## Configuration
+## Identity and configuration
 
-Application identity is established in `.bedrock/identity.toml`. The runtime reads its application name, identifier, description, Python package, and executable from this authoritative record. Identity is not overridden through environment variables.
+The established application identity is stored in `.bedrock/identity.toml`. It records the display name, stable application ID, description, Python import package, Python distribution name, and console executable. The runtime reads identity from this record; identity is not overridden through environment variables.
+
+The one-time `bedrock-init.toml` file is used immediately after creating a repository from the template. Edit it, inspect the proposed changes, then initialize:
+
+~~~bash
+python scripts/initialize.py --dry-run
+python scripts/initialize.py
+~~~
+
+Successful initialization renames the Python package, updates imports and Python distribution metadata, writes the established identity, validates the resulting project, and removes `bedrock-init.toml`. The `.bedrock-initialized` marker prevents accidental repeat initialization. The initializer does not rewrite application prose or the `BEDROCK_` operational environment-variable namespace.
 
 Operational runtime configuration is supplied through environment variables:
 
 | Variable | Default | Purpose |
-|---|---|---|
+|---|---:|---|
 | BEDROCK_DEBUG | false | Enable debug logging and webview debugging |
 | BEDROCK_WINDOW_WIDTH | 1280 | Initial window width |
 | BEDROCK_WINDOW_HEIGHT | 800 | Initial window height |
@@ -123,21 +132,33 @@ Operational runtime configuration is supplied through environment variables:
 
 Writable user directories are resolved with platformdirs; the application does not write user data into its installation directory. AppPaths exposes configuration, data, cache, and log locations.
 
+## Versioning
+
+Two versions have different responsibilities:
+
+- `[project].version` in `pyproject.toml` is the version of the application being developed. It starts at `0.1.0` and is maintained by that application.
+- `[bedrock].version` in `.bedrock/metadata.toml` records the Bedrock template baseline from which the repository was created. The initial baseline is `0.1.0`.
+
+The separate `metadata_schema_version` identifies the format of `.bedrock/metadata.toml`; it is not the application or template version. These values provide provenance and a foundation for a future update mechanism. They do not currently automate updates.
+
+Use semantic versioning for the Bedrock template baseline. Increment the metadata schema version only when the structure or interpretation of the metadata file changes incompatibly.
+
 ## Tests
 
 ~~~bash
 python -m pytest -v
 ~~~
 
-Tests exercise configuration validation, FastAPI construction, the health endpoint, frontend asset serving, local server startup/readiness/shutdown, malformed health responses, backend-monitor decision logic, and cleanup error handling. They do not launch a native window.
+Tests exercise configuration validation, FastAPI construction, the health and identity endpoints, frontend asset serving, local server startup/readiness/shutdown, malformed health responses, backend-monitor decision logic, cleanup error handling, and initializer behaviour. They do not launch a native window.
 
 ## Customizing the template
 
-1. Set the desired application identity in `bedrock-init.toml`, then run the initializer. It writes the established identity to `.bedrock/identity.toml`.
-2. Replace the starter frontend in frontend/.
+1. Edit `bedrock-init.toml` and run the initializer as described above. The input file is removed after successful initialization.
+2. Replace the starter frontend in `frontend/`.
 3. Add application routes and services to the backend.
 4. Add application-specific settings without coupling them to Bedrock infrastructure.
 5. Add tests for the application's behaviour.
-6. Update packaging metadata and platform resources when the packaging approach is established.
+6. Update the application version in `pyproject.toml` as releases are made.
+7. Update packaging metadata and platform resources when the packaging approach is established.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the runtime model and design boundaries.
