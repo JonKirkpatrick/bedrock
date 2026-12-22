@@ -184,6 +184,7 @@ def test_initialize_renames_package_writes_identity_and_removes_input(tmp_path):
     assert not (tmp_path / "bedrock-init.toml").exists()
     pyproject = tomllib.loads((tmp_path / "pyproject.toml").read_text())
     assert pyproject["project"]["name"] == settings.distribution
+    assert pyproject["project"]["version"] == "0.1.0"
     assert pyproject["project"]["scripts"] == {
         settings.executable: f"{settings.package}.desktop.launcher:main"
     }
