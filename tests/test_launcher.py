@@ -6,6 +6,7 @@ from urllib.request import urlopen
 import pytest
 
 from bedrock.config import Settings
+from bedrock.identity import ApplicationIdentity
 from bedrock.desktop import launcher
 from bedrock.desktop.launcher import LocalServer, ServerState
 
@@ -13,7 +14,10 @@ from bedrock.desktop.launcher import LocalServer, ServerState
 def test_local_server_starts_serves_health_and_stops():
     server = LocalServer(
         Settings(
-            app_id="lifecycle-test",
+            identity=ApplicationIdentity(
+                name="Lifecycle Test", app_id="lifecycle-test", description="Test",
+                package="lifecycle_test", executable="lifecycle-test",
+            ),
             startup_timeout_seconds=3,
             shutdown_timeout_seconds=3,
         )
