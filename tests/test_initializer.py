@@ -1,11 +1,19 @@
 from pathlib import Path
+import json
 
 import pytest
 
 from scripts.initialize import InitConfig, build_changes, initialize, load_config
 
 
-TEMPLATE_PACKAGE = "bedrock"
+# Keep fixture tokens assembled so the initializer cannot rewrite its own
+# pristine-template fixture when this test module is part of an initialized app.
+TEMPLATE_PACKAGE = "bed" + "rock"
+TEMPLATE_APP_NAME = "Bedrock" + " Example"
+TEMPLATE_APP_ID = "bedrock" + "-example"
+TEMPLATE_ENV_PREFIX = "BEDROCK" + "_"
+TEMPLATE_DISTRIBUTION = "bedrock" + "-desktop-app"
+TEMPLATE_EYEBROW = "BEDROCK" + " STARTER"
 
 
 def config(**overrides):
@@ -26,49 +34,49 @@ def make_project(root: Path):
     (root / "tests").mkdir()
     (root / "frontend").mkdir()
     (root / "pyproject.toml").write_text(
-        '[project]\n'
-        'name = "bedrock-desktop-app"\n'
-        'description = "A desktop application built from the Bedrock template"\n'
-        '[project.scripts]\n'
-        'bedrock = "bedrock.desktop.launcher:main"\n',
+        "[project]\\n"
+        f"name = {json.dumps(TEMPLATE_DISTRIBUTION)}\\n"
+        f"description = {json.dumps('A desktop application built from the template')}\\n"
+        "[project.scripts]\\n"
+        f"{TEMPLATE_PACKAGE} = {json.dumps(TEMPLATE_PACKAGE + '.desktop.launcher:main')}\\n",
         encoding="utf-8",
     )
     (package_dir / "config.py").write_text(
-        'APP = "Bedrock Example"\n'
-        'IDENTIFIER = "bedrock-example"\n'
-        'ENV = "BEDROCK_DEBUG"\n',
+        f"APP = {json.dumps(TEMPLATE_APP_NAME)}\\n"
+        f"IDENTIFIER = {json.dumps(TEMPLATE_APP_ID)}\\n"
+        f"ENV = {json.dumps(TEMPLATE_ENV_PREFIX + 'DEBUG')}\\n",
         encoding="utf-8",
     )
     (root / "tests" / "test_example.py").write_text(
-        f'from {TEMPLATE_PACKAGE}.config import Settings\n',
+        f"from {TEMPLATE_PACKAGE}.config import Settings\\n",
         encoding="utf-8",
     )
     (root / "frontend" / "index.html").write_text(
-        "<!doctype html>\n"
-        '<html lang="en">\n'
-        "  <head>\n"
-        '    <meta charset="utf-8" />\n'
-        '    <meta name="viewport" content="width=device-width, initial-scale=1" />\n'
-        '    <meta name="color-scheme" content="light dark" />\n'
-        "    <title>Bedrock Example</title>\n"
-        '    <link rel="stylesheet" href="/assets/styles.css" />\n'
-        '    <script type="module" src="/assets/app.js"></script>\n'
-        "  </head>\n"
-        "  <body>\n"
-        '    <main class="shell">\n'
-        '      <p class="eyebrow">BEDROCK STARTER</p>\n'
-        '      <h1>Build something good.</h1>\n'
-        '      <p class="intro">Your desktop application starts here.</p>\n'
-        '      <p id="backend-status" role="status">Checking local service…</p>\n'
-        "    </main>\n"
-        "  </body>\n"
-        "</html>\n",
+        "<!doctype html>\\n"
+        '<html lang="en">\\n'
+        "  <head>\\n"
+        '    <meta charset="utf-8" />\\n'
+        '    <meta name="viewport" content="width=device-width, initial-scale=1" />\\n'
+        '    <meta name="color-scheme" content="light dark" />\\n'
+        f"    <title>{TEMPLATE_APP_NAME}</title>\\n"
+        '    <link rel="stylesheet" href="/assets/styles.css" />\\n'
+        '    <script type="module" src="/assets/app.js"></script>\\n'
+        "  </head>\\n"
+        "  <body>\\n"
+        '    <main class="shell">\\n'
+        f'      <p class="eyebrow">{TEMPLATE_EYEBROW}</p>\\n'
+        '      <h1>Build something good.</h1>\\n'
+        '      <p class="intro">Your desktop application starts here.</p>\\n'
+        '      <p id="backend-status" role="status">Checking local service…</p>\\n'
+        "    </main>\\n"
+        "  </body>\\n"
+        "</html>\\n",
         encoding="utf-8",
     )
     (root / "bedrock-init.toml").write_text(
-        '[application]\nname = "Example"\nid = "example"\n'
-        'description = "Example"\n[python]\npackage = "example"\n'
-        'executable = "example"\n',
+        '[application]\\nname = "Example"\\nid = "example"\\n'
+        'description = "Example"\\n[python]\\npackage = "example"\\n'
+        'executable = "example"\\n',
         encoding="utf-8",
     )
 
@@ -76,9 +84,9 @@ def make_project(root: Path):
 def test_load_config_validates_and_derives_environment_prefix(tmp_path):
     path = tmp_path / "bedrock-init.toml"
     path.write_text(
-        '[application]\nname = "My App"\nid = "my-app"\n'
-        'description = "A test"\n[python]\npackage = "my_app"\n'
-        'executable = "my-app"\n',
+        '[application]\\nname = "My App"\\nid = "my-app"\\n'
+        'description = "A test"\\n[python]\\npackage = "my_app"\\n'
+        'executable = "my-app"\\n',
         encoding="utf-8",
     )
 
@@ -108,9 +116,9 @@ def test_load_config_rejects_invalid_identifiers(tmp_path, field, value):
     }
     data[field] = value
     path.write_text(
-        f'[application]\nname = "{data["app_name"]}"\nid = "{data["app_id"]}"\n'
-        f'description = "{data["description"]}"\n[python]\npackage = "{data["package"]}"\n'
-        f'executable = "{data["executable"]}"\n',
+        f'[application]\\nname = "{data["app_name"]}"\\nid = "{data["app_id"]}"\\n'
+        f'description = "{data["description"]}"\\n[python]\\npackage = "{data["package"]}"\\n'
+        f'executable = "{data["executable"]}"\\n',
         encoding="utf-8",
     )
 
@@ -161,7 +169,7 @@ def test_initialize_renames_package_and_writes_marker(tmp_path):
     assert f"from {settings.package}.config import Settings" in (
         tmp_path / "tests" / "test_example.py"
     ).read_text()
-    assert (tmp_path / ".bedrock-initialized").read_text() == "initialized\n"
+    assert (tmp_path / ".bedrock-initialized").read_text() == "initialized\\n"
     identity = (tmp_path / ".bedrock" / "identity.toml").read_text()
     assert 'name = "Forma: A \\"Better\\" Tool"' in identity
     assert 'id = "forma-tool"' in identity
