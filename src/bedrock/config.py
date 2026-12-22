@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import math
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-DEFAULT_APP_NAME = "Bedrock Example"
-DEFAULT_APP_ID = "bedrock-example"
+from bedrock.identity import ApplicationIdentity, load_identity
+
 DEFAULT_WINDOW_WIDTH = 1280
 DEFAULT_WINDOW_HEIGHT = 800
 DEFAULT_STARTUP_TIMEOUT = 10.0
@@ -16,13 +16,20 @@ DEFAULT_SHUTDOWN_TIMEOUT = 5.0
 
 @dataclass(frozen=True, slots=True)
 class Settings:
-    app_name: str = DEFAULT_APP_NAME
-    app_id: str = DEFAULT_APP_ID
+    identity: ApplicationIdentity = field(default_factory=load_identity)
     debug: bool = False
     window_width: int = DEFAULT_WINDOW_WIDTH
     window_height: int = DEFAULT_WINDOW_HEIGHT
     startup_timeout_seconds: float = DEFAULT_STARTUP_TIMEOUT
     shutdown_timeout_seconds: float = DEFAULT_SHUTDOWN_TIMEOUT
+
+    @property
+    def app_name(self) -> str:
+        return self.identity.name
+
+    @property
+    def app_id(self) -> str:
+        return self.identity.app_id
 
     def __post_init__(self) -> None:
         """Validate invariants regardless of how settings are constructed."""
@@ -37,10 +44,8 @@ class Settings:
 
     @classmethod
     def from_environment(cls) -> Settings:
-        """Build settings from environment variables, with safe defaults."""
+        """Load established identity and operational settings."""
         return cls(
-            app_name=os.getenv("BEDROCK_APP_NAME", DEFAULT_APP_NAME),
-            app_id=os.getenv("BEDROCK_APP_ID", DEFAULT_APP_ID),
             debug=os.getenv("BEDROCK_DEBUG", "").strip().lower() in {"1", "true", "yes"},
             window_width=_positive_int("BEDROCK_WINDOW_WIDTH", DEFAULT_WINDOW_WIDTH),
             window_height=_positive_int("BEDROCK_WINDOW_HEIGHT", DEFAULT_WINDOW_HEIGHT),
