@@ -90,7 +90,7 @@ def build_changes(root: Path, config: InitConfig) -> dict[Path, str]:
             continue
         if any(part in {".git", ".venv", "__pycache__"} for part in path.parts):
             continue
-        original = path.read_text(encoding="utf-8")
+        if path == CONFIG_PATH or path.name == "bedrock-init.toml":\n            continue\n        original = path.read_text(encoding="utf-8")
         updated = original
 
         if path == pyproject:
