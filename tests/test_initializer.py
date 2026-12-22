@@ -84,6 +84,13 @@ def make_project(root: Path):
         '[bedrock]\nmetadata_schema_version = 1\nversion = "0.1.0"\n',
         encoding="utf-8",
     )
+    (root / ".bedrock" / "identity.toml").write_text(
+        '[application]\nname = "Bedrock Example"\nid = "bedrock-example"\n'
+        'description = "A desktop application built from the Bedrock template"\n'
+        '[python]\npackage = "bedrock"\ndistribution = "bedrock-desktop-app"\n'
+        'executable = "bedrock"\n',
+        encoding="utf-8",
+    )
 
 
 def test_load_config_validates_identifiers_and_distribution(tmp_path):
