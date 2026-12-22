@@ -1,24 +1,24 @@
 import pytest
 
 from bedrock.config import Settings
+from bedrock.identity import ApplicationIdentity, load_identity
 
 
-def test_settings_use_defaults(monkeypatch):
-    for name in (
-        "BEDROCK_APP_NAME",
-        "BEDROCK_APP_ID",
-        "BEDROCK_DEBUG",
-        "BEDROCK_WINDOW_WIDTH",
-        "BEDROCK_WINDOW_HEIGHT",
-        "BEDROCK_STARTUP_TIMEOUT",
-        "BEDROCK_SHUTDOWN_TIMEOUT",
-    ):
-        monkeypatch.delenv(name, raising=False)
+def test_loads_authoritative_identity():
+    identity = load_identity()
 
+    assert identity.name == "Bedrock Example"
+    assert identity.app_id == "bedrock-example"
+    assert identity.package == "bedrock"
+    assert identity.executable == "bedrock"
+
+
+def test_settings_use_authoritative_identity():
     settings = Settings.from_environment()
 
     assert settings.app_name == "Bedrock Example"
     assert settings.app_id == "bedrock-example"
+    assert settings.identity.description == "A desktop application built from the Bedrock template"
     assert settings.debug is False
     assert settings.window_width == 1280
     assert settings.window_height == 800
@@ -26,17 +26,23 @@ def test_settings_use_defaults(monkeypatch):
     assert settings.shutdown_timeout_seconds == 5.0
 
 
-def test_settings_read_environment(monkeypatch):
-    monkeypatch.setenv("BEDROCK_APP_NAME", "Example Desk")
-    monkeypatch.setenv("BEDROCK_APP_ID", "example-desk")
+def test_identity_is_not_overridden_by_environment(monkeypatch):
+    monkeypatch.setenv("BEDROCK_APP_NAME", "Unexpected Name")
+    monkeypatch.setenv("BEDROCK_APP_ID", "unexpected-id")
+
+    settings = Settings.from_environment()
+
+    assert settings.app_name == "Bedrock Example"
+    assert settings.app_id == "bedrock-example"
+
+
+def test_settings_read_operational_environment(monkeypatch):
     monkeypatch.setenv("BEDROCK_DEBUG", "true")
     monkeypatch.setenv("BEDROCK_WINDOW_WIDTH", "1440")
     monkeypatch.setenv("BEDROCK_SHUTDOWN_TIMEOUT", "8.5")
 
     settings = Settings.from_environment()
 
-    assert settings.app_name == "Example Desk"
-    assert settings.app_id == "example-desk"
     assert settings.debug is True
     assert settings.window_width == 1440
     assert settings.shutdown_timeout_seconds == 8.5
@@ -71,3 +77,11 @@ def test_settings_reject_invalid_environment_values(monkeypatch, environment_nam
 
     with pytest.raises(ValueError, match=message):
         Settings.from_environment()
+
+
+def test_identity_rejects_invalid_identifiers():
+    with pytest.raises(ValueError, match="app_id"):
+        ApplicationIdentity(
+            name="Example", app_id="Bad_ID", description="Example",
+            package="example", executable="example",
+        )
