@@ -21,27 +21,27 @@ def make_project(root: Path):
     (root / "src" / "bedrock").mkdir(parents=True)
     (root / "tests").mkdir()
     (root / "pyproject.toml").write_text(
-        '[project]\\n'
-        'name = "bedrock-desktop-app"\\n'
-        'description = "A desktop application built from the Bedrock template"\\n'
-        '[project.scripts]\\n'
-        'bedrock = "bedrock.desktop.launcher:main"\\n',
+        '[project]\n'
+        'name = "bedrock-desktop-app"\n'
+        'description = "A desktop application built from the Bedrock template"\n'
+        '[project.scripts]\n'
+        'bedrock = "bedrock.desktop.launcher:main"\n',
         encoding="utf-8",
     )
     (root / "src" / "bedrock" / "config.py").write_text(
-        'APP = "Bedrock Example"\\n'
-        'IDENTIFIER = "bedrock-example"\\n'
-        'ENV = "BEDROCK_DEBUG"\\n',
+        'APP = "Bedrock Example"\n'
+        'IDENTIFIER = "bedrock-example"\n'
+        'ENV = "BEDROCK_DEBUG"\n',
         encoding="utf-8",
     )
     (root / "tests" / "test_example.py").write_text(
-        'from bedrock.config import Settings\\n',
+        'from bedrock.config import Settings\n',
         encoding="utf-8",
     )
     (root / "bedrock-init.toml").write_text(
-        '[application]\\nname = "Example"\\nid = "example"\\n'
-        'description = "Example"\\n[python]\\npackage = "example"\\n'
-        'executable = "example"\\n',
+        '[application]\nname = "Example"\nid = "example"\n'
+        'description = "Example"\n[python]\npackage = "example"\n'
+        'executable = "example"\n',
         encoding="utf-8",
     )
 
@@ -49,9 +49,9 @@ def make_project(root: Path):
 def test_load_config_validates_and_derives_environment_prefix(tmp_path):
     path = tmp_path / "bedrock-init.toml"
     path.write_text(
-        '[application]\\nname = "My App"\\nid = "my-app"\\n'
-        'description = "A test"\\n[python]\\npackage = "my_app"\\n'
-        'executable = "my-app"\\n',
+        '[application]\nname = "My App"\nid = "my-app"\n'
+        'description = "A test"\n[python]\npackage = "my_app"\n'
+        'executable = "my-app"\n',
         encoding="utf-8",
     )
 
@@ -77,9 +77,9 @@ def test_load_config_rejects_invalid_identifiers(tmp_path, field, value):
     }
     data[field] = value
     path.write_text(
-        f'[application]\\nname = "{data["app_name"]}"\\nid = "{data["app_id"]}"\\n'
-        f'description = "{data["description"]}"\\n[python]\\npackage = "{data["package"]}"\\n'
-        f'executable = "{data["executable"]}"\\n',
+        f'[application]\nname = "{data["app_name"]}"\nid = "{data["app_id"]}"\n'
+        f'description = "{data["description"]}"\n[python]\npackage = "{data["package"]}"\n'
+        f'executable = "{data["executable"]}"\n',
         encoding="utf-8",
     )
 
@@ -121,7 +121,7 @@ def test_initialize_renames_package_and_writes_marker(tmp_path):
     assert 'from forma.config import Settings' in (
         tmp_path / "tests" / "test_example.py"
     ).read_text()
-    assert (tmp_path / ".bedrock-initialized").read_text() == "initialized\\n"
+    assert (tmp_path / ".bedrock-initialized").read_text() == "initialized\n"
     assert any("Create .bedrock-initialized" in action for action in actions)
 
 
