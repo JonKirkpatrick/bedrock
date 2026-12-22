@@ -13,6 +13,7 @@ TEMPLATE_APP_NAME = "Bedrock" + " Example"
 TEMPLATE_APP_ID = "bedrock" + "-example"
 TEMPLATE_ENV_PREFIX = "BEDROCK" + "_"
 TEMPLATE_DISTRIBUTION = "bedrock" + "-desktop-app"
+TEMPLATE_DESCRIPTION = "A desktop application built from the " + "Bedrock template"
 TEMPLATE_EYEBROW = "BEDROCK" + " STARTER"
 
 
@@ -36,7 +37,7 @@ def make_project(root: Path):
     (root / "pyproject.toml").write_text(
         "[project]\n"
         f"name = {json.dumps(TEMPLATE_DISTRIBUTION)}\n"
-        f"description = {json.dumps('A desktop application built from the template')}\n"
+        f"description = {json.dumps(TEMPLATE_DESCRIPTION)}\n"
         "[project.scripts]\n"
         f"{TEMPLATE_PACKAGE} = {json.dumps(TEMPLATE_PACKAGE + '.desktop.launcher:main')}\n",
         encoding="utf-8",
