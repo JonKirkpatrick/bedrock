@@ -325,7 +325,10 @@ def test_main_show_paths_prints_resolved_directories(monkeypatch, tmp_path, caps
     monkeypatch.setattr(
         launcher.Settings,
         "from_environment",
-        lambda: Settings(identity=ApplicationIdentity(\n            name="Path Test", app_id="path-test", description="Test",\n            package="path_test", executable="path-test",\n        )),
+        lambda: Settings(identity=ApplicationIdentity(
+            name="Path Test", app_id="path-test", description="Test",
+            package="path_test", executable="path-test",
+        )),
     )
     monkeypatch.setattr(launcher.AppPaths, "for_app", lambda *args: Paths())
 
