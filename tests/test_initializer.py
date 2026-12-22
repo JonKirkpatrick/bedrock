@@ -128,6 +128,9 @@ def test_initialize_renames_package_and_writes_marker(tmp_path):
     ).read_text()
     assert (tmp_path / ".bedrock-initialized").read_text() == "initialized\n"
     assert any("Create .bedrock-initialized" in action for action in actions)
+    frontend = (tmp_path / "frontend" / "index.html").read_text()
+    assert "<title>Forma: A \"Better\" Tool</title>" in frontend
+    assert '<p class="eyebrow">FORMA: A "BETTER" TOOL</p>' in frontend
 
 
 def test_initialize_refuses_to_run_twice(tmp_path):
