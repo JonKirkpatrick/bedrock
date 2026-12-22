@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from html import escape as html_escape
 import re
 import sys
 import tomllib
@@ -18,7 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "bedrock-init.toml"
 MARKER_PATH = ROOT / ".bedrock-initialized"
 
-TEXT_SUFFIXES = {".py", ".toml", ".md", ".yml", ".yaml", ".ini", ".cfg"}
+TEXT_SUFFIXES = {".py", ".toml", ".md", ".yml", ".yaml", ".ini", ".cfg", ".html"}
+
+TEMPLATE_APP_NAME = "Bedrock Example"
+TEMPLATE_APP_ID = "bedrock-example"
+TEMPLATE_HTML_TITLE = "<title>Bedrock Example</title>"
+TEMPLATE_HTML_EYEBROW = ">BEDROCK STARTER</p>"
 PACKAGE_PATTERN = re.compile(r"^[A-Za-z_]\w*$")
 EXECUTABLE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
@@ -118,8 +124,18 @@ def build_changes(root: Path, config: InitConfig) -> dict[Path, str]:
 
         updated = updated.replace("bedrock.", f"{config.package}.")
         updated = updated.replace("BEDROCK_", f"{config.environment_prefix}_")
-        updated = updated.replace('"Bedrock Example"', json.dumps(config.app_name))
-        updated = updated.replace('"bedrock-example"', json.dumps(config.app_id))
+        updated = updated.replace(json.dumps(TEMPLATE_APP_NAME), json.dumps(config.app_name))
+        updated = updated.replace(json.dumps(TEMPLATE_APP_ID), json.dumps(config.app_id))
+
+        if path.suffix == ".html":
+            updated = updated.replace(
+                TEMPLATE_HTML_TITLE,
+                f"<title>{html_escape(config.app_name, quote=False)}</title>",
+            )
+            updated = updated.replace(
+                TEMPLATE_HTML_EYEBROW,
+                f">{html_escape(config.app_name.upper(), quote=False)}</p>",
+            )
 
         if updated != original:
             changes[path] = updated

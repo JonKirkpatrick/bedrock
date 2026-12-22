@@ -20,6 +20,7 @@ def config(**overrides):
 def make_project(root: Path):
     (root / "src" / "bedrock").mkdir(parents=True)
     (root / "tests").mkdir()
+    (root / "frontend").mkdir()
     (root / "pyproject.toml").write_text(
         '[project]\n'
         'name = "bedrock-desktop-app"\n'
@@ -38,6 +39,7 @@ def make_project(root: Path):
         'from bedrock.config import Settings\n',
         encoding="utf-8",
     )
+    (root / "frontend" / "index.html").write_text("<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <meta name=\"color-scheme\" content=\"light dark\" />\n    <title>Bedrock Example</title>\n    <link rel=\"stylesheet\" href=\"/assets/styles.css\" />\n    <script type=\"module\" src=\"/assets/app.js\"></script>\n  </head>\n  <body>\n    <main class=\"shell\">\n      <p class=\"eyebrow\">BEDROCK STARTER</p>\n      <h1>Build something good.</h1>\n      <p class=\"intro\">Your desktop application starts here.</p>\n      <p id=\"backend-status\" role=\"status\">Checking local service…</p>\n    </main>\n  </body>\n</html>\n", encoding="utf-8")
     (root / "bedrock-init.toml").write_text(
         '[application]\nname = "Example"\nid = "example"\n'
         'description = "Example"\n[python]\npackage = "example"\n'
@@ -98,6 +100,9 @@ def test_build_changes_escapes_python_and_toml_strings(tmp_path):
     assert 'APP = "Forma: A \\"Better\\" Tool"' in module
     assert 'IDENTIFIER = "forma-tool"' in module
     assert 'ENV = "FORMA_TOOL_DEBUG"' in module
+    frontend = changes[tmp_path / "frontend" / "index.html"]
+    assert '<title>Forma: A "Better" Tool</title>' in frontend
+    assert '<p class="eyebrow">FORMA: A "BETTER" TOOL</p>' in frontend
 
 
 def test_dry_run_does_not_modify_project(tmp_path):
@@ -123,6 +128,9 @@ def test_initialize_renames_package_and_writes_marker(tmp_path):
     ).read_text()
     assert (tmp_path / ".bedrock-initialized").read_text() == "initialized\n"
     assert any("Create .bedrock-initialized" in action for action in actions)
+    frontend = (tmp_path / "frontend" / "index.html").read_text()
+    assert "<title>Forma: A \"Better\" Tool</title>" in frontend
+    assert '<p class="eyebrow">FORMA: A "BETTER" TOOL</p>' in frontend
 
 
 def test_initialize_refuses_to_run_twice(tmp_path):
