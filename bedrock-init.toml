@@ -1,0 +1,12 @@
+# Edit these values after creating a repository from the Bedrock template,
+# then run: python scripts/initialize.py --dry-run
+# Remove --dry-run to apply the changes.
+
+[application]
+name = "Bedrock Example"
+id = "bedrock-example"
+description = "A desktop application built from the Bedrock template"
+
+[python]
+package = "bedrock"
+executable = "bedrock"
