@@ -295,13 +295,16 @@ def initialize(root: Path, config: InitConfig, *, dry_run: bool = False) -> list
         validate_initialized_project(root)
         _replace_file(marker, "initialized\n")
     except Exception:
+        # Restore the package directory before recreating any files beneath its
+        # original path. Otherwise, restoring those files creates the destination
+        # directory and makes the reverse rename fail on POSIX systems.
+        if renamed:
+            new_package_dir.rename(old_package_dir)
         for path, content in originals.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
         for path in created_paths:
             path.unlink(missing_ok=True)
-        if renamed:
-            new_package_dir.rename(old_package_dir)
         marker.unlink(missing_ok=True)
         raise
 
