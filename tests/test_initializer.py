@@ -229,8 +229,12 @@ def test_initialize_refuses_to_overwrite_existing_package(tmp_path):
 
 def test_initialization_rolls_back_if_post_write_validation_fails(tmp_path, monkeypatch):
     make_project(tmp_path)
-    original_pyproject = (tmp_path / "pyproject.toml").read_text()
-    original_source = (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_text()
+    original_pyproject = (tmp_path / "pyproject.toml").read_bytes()
+    original_source = (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_bytes()
+    original_test = (tmp_path / "tests" / "test_example.py").read_bytes()
+    original_identity = (tmp_path / ".bedrock" / "identity.toml").read_bytes()
+    original_metadata = (tmp_path / ".bedrock" / "metadata.toml").read_bytes()
+    original_config = (tmp_path / "bedrock-init.toml").read_bytes()
 
     def fail_validation(root):
         raise ValueError("simulated validation failure")
@@ -240,12 +244,18 @@ def test_initialization_rolls_back_if_post_write_validation_fails(tmp_path, monk
     with pytest.raises(ValueError, match="simulated validation failure"):
         initialize(tmp_path, config())
 
-    assert (tmp_path / "pyproject.toml").read_text() == original_pyproject
-    assert (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_text() == original_source
-    assert (tmp_path / "bedrock-init.toml").is_file()
+    # The failed initialization must leave the original project byte-for-byte
+    # intact, including its original package directory and identity metadata.
+    assert (tmp_path / "pyproject.toml").read_bytes() == original_pyproject
+    assert (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_bytes() == original_source
+    assert (tmp_path / "tests" / "test_example.py").read_bytes() == original_test
+    assert (tmp_path / ".bedrock" / "identity.toml").read_bytes() == original_identity
+    assert (tmp_path / ".bedrock" / "metadata.toml").read_bytes() == original_metadata
+    assert (tmp_path / "bedrock-init.toml").read_bytes() == original_config
+    assert (tmp_path / "src" / TEMPLATE_PACKAGE).is_dir()
     assert not (tmp_path / "src" / config().package).exists()
     assert not (tmp_path / ".bedrock-initialized").exists()
-    assert not (tmp_path / ".bedrock" / "identity.toml").exists()
+    assert not list(tmp_path.rglob("*.bedrock-init-tmp"))
 
 
 @pytest.mark.parametrize(
