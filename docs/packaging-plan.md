@@ -174,15 +174,13 @@ The investigation should consider:
 
 Signing, notarization, automatic updates, and polished installer experiences are not prerequisites for the first proof of concept. They should be considered in the longer-term distribution plan.
 
-## 8. Candidate tooling and investigation
+## 8. Selected tooling and evaluation criteria
 
-No packaging technology has been selected.
+**PyInstaller one-directory mode is selected** as the native freeze backend for the macOS and Linux proof-of-concept stages. The Stage 4 evaluation and decision below records the comparison with Briefcase, the supporting Linux spike evidence, and the remaining platform-specific risks.
 
-PyInstaller is an initial candidate because it can bundle Python applications and dependencies, but it does not by itself settle native GUI dependency distribution or all platform-specific integration concerns.
+The selection is a decision about the next implementation stages, not a claim that native GUI packaging has already been proven. Stage 5 must validate the macOS application bundle, and Stage 6 must independently validate the Linux artifact and its GTK/WebKitGTK prerequisite boundary.
 
-Briefcase and other platform-specific approaches may also be worth evaluating. The choice should be driven by the developer experience and the runtime requirements above, not by the ease of packaging the current example alone.
-
-The investigation should compare candidates against at least these criteria:
+The evaluation considered the developer experience and runtime requirements above, rather than the ease of packaging the current example alone. The criteria were:
 
 - Compatibility with PyWebView and the chosen GUI backend on each platform.
 - Reliable inclusion and resolution of frontend and application resources.

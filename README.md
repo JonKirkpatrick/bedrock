@@ -10,7 +10,7 @@ Bedrock is a GitHub project template for cross-platform desktop applications bui
 
 The template owns the recurring application infrastructure. Each application owns its domain logic, API routes, interface, and data model.
 
-> This repository is an early scaffold. Browser and native desktop launch have been verified on Linux and macOS. Python source and wheel distributions are implemented and validated, including manual clean-install smoke tests of the installed wheel on both platforms. The installed `bedrock` executable has also launched its native window on macOS. Native application packaging remains outstanding.
+> This repository is an early scaffold. Browser and native desktop launch have been verified on Linux and macOS. Python source and wheel distributions are implemented and validated, including manual clean-install smoke tests of the installed wheel on both platforms. The installed `bedrock` executable has launched its native window on both platforms; Linux native launch requires the host GTK/WebKitGTK prerequisites and the `pywebview[gtk]` extra. Native application packaging remains outstanding.
 
 ## Project layout
 
