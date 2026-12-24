@@ -135,7 +135,7 @@ python scripts/initialize.py --dry-run
 python scripts/initialize.py
 ~~~
 
-Successful initialization renames the Python package, updates imports and Python distribution metadata, writes the established identity, validates the resulting project, and removes `bedrock-init.toml`. The `.bedrock-initialized` marker prevents accidental repeat initialization. The initializer does not rewrite application prose or the `BEDROCK_` operational environment-variable namespace.
+Successful initialization renames the Python package, updates imports and Python distribution metadata, writes the established identity, validates the resulting project, and removes `bedrock-init.toml`. Before making changes, the initializer also verifies that the package declared by the template identity matches the package directory that contains that identity resource. The `.bedrock-initialized` marker prevents accidental repeat initialization. The initializer does not rewrite application prose or the `BEDROCK_` operational environment-variable namespace.
 
 Operational runtime configuration is supplied through environment variables:
 
