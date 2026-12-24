@@ -16,7 +16,7 @@ class AppPaths:
     logs: Path
 
     @classmethod
-    def for_app(cls, app_name: str, app_id: str) -> "AppPaths":
+    def for_app(cls, app_name: str, app_id: str) -> AppPaths:
         """Resolve standard per-user locations without creating them eagerly."""
         return cls(
             config=Path(user_config_dir(app_name, app_id)),

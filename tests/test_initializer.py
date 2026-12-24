@@ -1,6 +1,6 @@
-from pathlib import Path
 import json
 import tomllib
+from pathlib import Path
 
 import pytest
 
@@ -11,7 +11,6 @@ from scripts.initialize import (
     load_config,
     validate_initialized_project,
 )
-
 
 TEMPLATE_PACKAGE = "bed" + "rock"
 TEMPLATE_APP_NAME = "Bedrock" + " Example"
