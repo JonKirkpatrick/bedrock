@@ -244,16 +244,276 @@ The first packaging milestone is not intended to solve every distribution concer
 
 These can be revisited when actual application and distribution requirements justify them.
 
-## 11. Proposed implementation phases
+## 11. Source-level packaging readiness audit
 
-1. **Confirm the packaging contract.** Keep the developer workflow, metadata conventions, resource layout, dependency expectations, and initial platform deliverables aligned with the requirements above.
-2. **Evaluate candidate tools.** Compare the leading approaches against the contract, with particular attention to PyWebView and native dependencies.
-3. **Build a minimal proof of concept.** Package the existing Bedrock example on macOS and Linux and validate the installed artifacts.
-4. **Make the process reusable.** Incorporate packaging scripts, configuration conventions, and documentation into the template itself.
-5. **Test a derived application.** Confirm that a second application can use the same workflow without changing generic packaging infrastructure.
-6. **Harden and document distribution.** Improve clean builds, diagnostics, release outputs, and platform-specific guidance based on observed requirements.
+A source-level audit of the repository's main branch was completed on 2026-12-24. This was a review of repository structure, source, configuration, and documentation. It did **not** build a wheel, install an artifact, build a native bundle, or test an installed application. The findings below are therefore architectural findings from source inspection, not claims of successful packaging validation.
 
-## 12. Definition of success
+### 11.1 Overall assessment
+
+The runtime foundation is a reasonable starting point, and the existing separation between the launcher, backend, frontend, identity, and writable application paths should be preserved. The repository is **not yet ready for native packaging** because runtime resource discovery still assumes the source-checkout layout.
+
+The first implementation objective is to make the application independent of the repository's directory structure. Selecting a native packaging backend before that boundary is corrected would risk hiding source-layout assumptions inside tool-specific configuration.
+
+### 11.2 Findings and implications
+
+| Area | Audit observation | Consequence / required response |
+|---|---|---|
+| Resource discovery | identity.py derives the repository root from the source file location and reads .bedrock/identity.toml. | This is a source-checkout assumption. Runtime identity must be available through a resource strategy that also works from an installed package or frozen bundle. |
+| Frontend assets | backend/app.py derives the repository root and serves the top-level frontend/ directory. | The frontend is not currently defined as package data. It must be included and resolved independently of the checkout and current working directory. |
+| Bedrock metadata | .bedrock/metadata.toml lives outside the Python package. | Decide whether it is build-time provenance only or a runtime resource. Do not bundle it merely because it exists; include it only if the installed application needs it. |
+| Python distribution | The project uses setuptools with a src/ layout, but has no explicit package-data configuration for the frontend or identity resource. | A successful wheel build alone would not prove the wheel contains the complete application. Define package data and inspect the resulting artifact. |
+| Dependencies | Runtime dependencies include FastAPI, platformdirs, PyWebView, and Uvicorn. Linux GTK support is installed separately in the documented development workflow. | Separate cross-platform Python dependencies from platform-specific GUI backends and native system prerequisites. Do not impose GTK dependencies on macOS. |
+| Writable paths | AppPaths already uses platformdirs for configuration, data, cache, and logs. | Preserve this model. Installed resources are read-only; runtime writes must remain in per-user writable locations. |
+| Native integration | macOS and Linux GUI dependencies differ; Linux GTK/WebKitGTK availability is a particular portability concern. | A Python wheel or successful frozen build is not proof of a working desktop application. Validate native launch and runtime behaviour on each target OS. |
+| Testing | Existing tests cover backend, frontend serving, lifecycle, and initialization, but do not inspect built artifacts or launch a packaged native application. | Add artifact-content and clean-install checks before native GUI packaging tests. Add platform smoke tests as a separate validation layer. |
+
+### 11.3 Architectural direction
+
+The audit points to a small number of constraints for the implementation:
+
+- Runtime code must not calculate the repository root in order to locate resources.
+- Resources required at runtime must have one authoritative, package-accessible location.
+- Prefer Python resource APIs, such as importlib.resources, where they fit the selected distribution and bundling approach.
+- The source-development path and installed-application path should use the same resource lookup interface.
+- Keep build-time/template provenance separate from runtime identity unless a demonstrated runtime requirement says otherwise.
+- Keep bundled resources read-only and keep configuration, persistent data, cache, and logs under AppPaths.
+- Do not select a native bundler until the resource boundary and ordinary Python distribution have been demonstrated independently.
+
+The exact resource directory layout is intentionally left for the first implementation design. The important requirement is that the runtime sees a stable resource interface, not whether a particular directory name is chosen.
+
+### 11.4 Scope protection
+
+This work does not call for a redesign of Bedrock's runtime. Preserve the FastAPI/Uvicorn architecture, loopback-only binding, LocalServer lifecycle, startup/readiness/shutdown behaviour, identity model, initializer, and platformdirs abstraction unless a packaging test demonstrates a specific incompatibility.
+
+The immediate problem is deployability and resource location, not the runtime architecture.
+
+## 12. Development roadmap and risk gates
+
+Execute these stages in order. Each stage should be a small, reviewable change with its own tests. Do not begin the next stage until its exit criteria are met. If a stage exposes an architectural issue, stop and resolve it there rather than compensating for it in a later packaging script.
+
+### Stage 0 — Establish the baseline and acceptance criteria
+
+**Purpose:** Make the current behaviour measurable before changing resource handling.
+
+**Work:**
+- Run the existing test suite and lint/format checks on the current baseline.
+- Run the existing native desktop smoke checklist on macOS and Linux where available; record any pre-existing failures separately from packaging work.
+- Record the current runtime identity values, frontend behaviour, and AppPaths locations in test expectations.
+- Keep a known-good commit or branch reference for comparison.
+
+**Exit gate:**
+- Existing automated checks are green, or known failures are documented and explicitly excluded from this work.
+- The current development launch path is understood on each platform we intend to validate.
+
+**Risk control:** No production code changes in this stage. This prevents pre-existing lifecycle or GUI issues from being misattributed to packaging.
+
+### Stage 1 — Define and implement the runtime resource boundary
+
+**First implementation priority**
+
+**Purpose:** Remove source-checkout and current-working-directory assumptions before introducing a packaging tool.
+
+**Work:**
+1. Decide which files are runtime resources and which are repository/build metadata.
+2. Establish a package-accessible resource layout for runtime identity and frontend assets. Include application-specific static assets through the same convention.
+3. Replace repository-root path arithmetic in runtime resource lookup with a small, explicit resource-access interface. Evaluate importlib.resources and verify compatibility with the eventual bundling candidates.
+4. Ensure both development and installed execution resolve resources through that same interface.
+5. Keep resources read-only. Continue to resolve writable configuration, data, cache, and log paths through AppPaths.
+6. Update the initializer so a newly generated application receives the correct package resource structure and identity. Preserve its validation, rollback, and repeat-initialization protections.
+7. Update architecture and developer documentation to describe the new boundary.
+
+**Tests:**
+- Runtime identity loads from the authoritative packaged resource.
+- Frontend HTML, CSS, and JavaScript are found and served.
+- Resource lookup is unaffected by changing the process working directory.
+- Resource lookup does not depend on a source repository root.
+- Initializer creates the expected resource structure in a disposable derived project.
+- Existing lifecycle, API, and initializer tests remain green.
+
+**Exit gate:**
+- The existing source-development workflow still works.
+- Resource lookup is covered by tests and no longer relies on the repository root.
+- A disposable initialized application has the same resource conventions as the template.
+
+**Risk control:** Keep this change limited to resource location and initializer integration. Do not add a bundler, native dependencies, or packaging command yet. If the resource API proves incompatible with a candidate bundler, record the evidence and adjust the abstraction before proceeding.
+
+### Stage 2 — Make the Python distribution complete
+
+**Purpose:** Establish a correct, inspectable Python build artifact independently of native desktop packaging.
+
+**Work:**
+1. Add explicit setuptools package-data configuration for the resources established in Stage 1.
+2. Confirm package discovery includes the initialized application package and required subpackages.
+3. Review build-system and project metadata for clean, isolated builds.
+4. Build source and wheel distributions using standard Python build tooling.
+5. Inspect the wheel contents directly; verify that runtime code, identity, frontend assets, and other required resources are present, and that repository-only files are not accidentally treated as runtime resources.
+6. Add automated tests that fail if required resources are omitted from the built artifact.
+
+**Tests:**
+- Build succeeds in an isolated environment.
+- Wheel contents match an explicit expected-resource manifest or equivalent assertions.
+- The wheel contains the console entry point and all required Python modules.
+- Build output does not depend on an already-populated local virtual environment.
+
+**Exit gate:**
+- The wheel is complete and its contents are verified automatically.
+- No native bundler is needed to demonstrate the result.
+
+**Risk control:** Keep this as a standard Python packaging task. Do not try to solve native app bundles, AppImage, GTK, code signing, or installer concerns here.
+
+### Stage 3 — Validate a clean installed Python application
+
+**Purpose:** Prove that the built distribution works after installation and outside the repository.
+
+**Work:**
+1. Create a fresh virtual environment in a location outside the checkout.
+2. Install the built wheel into that environment.
+3. Run resource and backend tests against the installed package, not the source tree.
+4. Launch the console entry point from a working directory outside the repository where the platform permits a GUI session.
+5. Verify that writable paths are user-scoped and are not created under site-packages or the checkout.
+6. Document native prerequisites that are still supplied by the host OS at this stage.
+
+**Tests:**
+- Installed package imports and resolves resources with the checkout unavailable or renamed.
+- Backend serves the packaged frontend and reports the correct application identity.
+- The application does not rely on the developer's editable install or virtual-environment activation.
+- Writes go to the expected per-user directories.
+
+**Exit gate:**
+- Clean installation and non-GUI runtime/resource tests pass.
+- A native launch attempt is successful where the test host supports it, or any remaining GUI limitation is clearly isolated to native integration.
+
+**Risk control:** This is the decisive checkpoint for the Python distribution. Do not proceed to native bundling while the wheel still relies on files from the repository.
+
+### Stage 4 — Evaluate and select the native packaging backend
+
+**Purpose:** Choose tooling based on demonstrated requirements, not familiarity or a single successful build.
+
+**Work:**
+- Compare at least PyInstaller and Briefcase against the completed resource and wheel model.
+- Evaluate PyWebView compatibility, dynamic imports, resource lookup, native dependency handling, macOS integration, Linux GTK/WebKitGTK handling, output formats, build automation, diagnostics, and customization by derived applications.
+- Build a very small technical spike only where documentation or dependency inspection cannot answer a material question.
+- Record the chosen tool, rejected alternatives, platform-specific limitations, and reasons in this plan.
+
+**Exit gate:**
+- A written decision explains why the selected approach is the lowest-risk fit for Bedrock's macOS and Linux targets.
+- The decision does not assume that a successful Python build proves native GUI compatibility.
+- Any platform-specific backend differences are explicit.
+
+**Risk control:** Keep tool evaluation time-boxed. Avoid introducing a generic plugin/extension framework or maintaining multiple production backends without a demonstrated need.
+
+### Stage 5 — Prove native packaging on macOS
+
+**Purpose:** Produce and validate the first native desktop artifact on one target platform.
+
+**Work:**
+- Build the minimal Bedrock application on macOS using the selected backend.
+- Produce a native .app bundle; assess a .dmg only after the application bundle itself works.
+- Configure application identity, bundle identifier, icon, and required native metadata from the established application identity.
+- Verify resource lookup and the Python runtime are contained or otherwise available as intended.
+- Test launch from Finder and from a path unrelated to the source checkout.
+- Record signing/notarization implications, but do not make them a prerequisite for the first local proof of concept.
+
+**Exit gate:**
+- The app launches on a clean macOS test account or equivalent clean environment.
+- The native window loads the frontend, communicates with FastAPI, uses the expected writable paths, logs correctly, and shuts down cleanly.
+- Relaunch works and no checkout or development virtual environment is required.
+
+**Risk control:** Keep the first artifact local and unsigned if necessary. Defer installer polish and distribution signing until basic runtime behaviour is proven.
+
+### Stage 6 — Prove native packaging on Linux
+
+**Purpose:** Validate Linux independently rather than assuming the macOS result generalizes.
+
+**Work:**
+- Build on a defined Linux environment, initially the Ubuntu environment used by the project where practical.
+- Validate the selected GTK/WebKitGTK backend and identify which native libraries are bundled versus host prerequisites.
+- Produce the candidate portable artifact, such as an AppImage, only if the selected tool supports the required runtime reliably.
+- Test on a clean target environment distinct from the build environment.
+- Record distribution/version coverage and any host library requirements.
+
+**Exit gate:**
+- The artifact launches and behaves correctly on the explicitly named test environment(s).
+- Native dependencies and compatibility limits are documented.
+- No claim of universal Linux compatibility is made without broader evidence.
+
+**Risk control:** Treat Linux portability as a separate engineering problem. Do not hide missing GTK/WebKitGTK prerequisites behind build-machine state.
+
+### Stage 7 — Turn the proven process into a reusable template workflow
+
+**Purpose:** Make packaging a normal capability of applications created from Bedrock.
+
+**Work:**
+1. Add a small developer-facing packaging command with clear platform dispatch.
+2. Read application name, stable identifier, version, description, and presentation assets from the established identity/configuration sources wherever possible.
+3. Define predictable output and temporary build directories.
+4. Provide actionable prerequisite checks and build diagnostics.
+5. Keep platform-specific implementation behind a small internal boundary.
+6. Support application-specific assets and dependencies using documented conventions.
+7. Add extension hooks only where the macOS/Linux proofs of concept show that configuration alone is insufficient.
+8. Ensure the packaging implementation is copied with the GitHub template and has no dependency on the original Bedrock repository.
+
+**Tests:**
+- Command help and prerequisite failures are understandable.
+- Configuration validation catches missing or inconsistent identity and assets before expensive builds.
+- A disposable initialized project can invoke the same command.
+- Outputs are named and placed predictably.
+
+**Exit gate:**
+- The common packaging path requires one documented command and ordinary project configuration.
+- No manual editing of generic Bedrock packaging internals is required for the standard case.
+
+**Risk control:** Implement only the workflow proven in Stages 5 and 6. Avoid speculative configuration options.
+
+### Stage 8 — Validate the template against a second derived application
+
+**Purpose:** Demonstrate that packaging is genuinely inherited rather than hard-coded for the Bedrock starter app.
+
+**Work:**
+- Create a disposable second application from the template.
+- Give it a distinct identity, at least one additional Python dependency, and extra application-specific static assets.
+- Build it on each platform that is being claimed as supported.
+- Do not modify generic packaging code to accommodate the test application unless the requirement is converted into a documented, reusable configuration or extension point.
+
+**Exit gate:**
+- The second application packages through the same workflow.
+- Its identity, resources, and dependencies are correctly represented in the artifact.
+- Any necessary customization is documented and does not require a Bedrock-specific fork.
+
+**Risk control:** Keep the second application small and purpose-built as a validation fixture. Do not let its domain functionality expand the packaging scope.
+
+### Stage 9 — Harden builds and prepare distribution
+
+**Purpose:** Move from a working proof of concept to a repeatable release process.
+
+**Work:**
+- Add platform-specific CI build jobs where runners and native dependencies make them reliable.
+- Keep artifact inspection and clean-install tests in CI.
+- Add checksums, versioned artifact names, and release notes as appropriate.
+- Establish code signing and notarization for macOS distribution when external distribution is intended.
+- Improve Linux compatibility testing based on the actual supported distribution matrix.
+- Document installation, upgrades, uninstall behaviour, and preservation of per-user data.
+- Revisit reproducibility, dependency pinning, and software supply-chain concerns.
+
+**Exit gate:**
+- A release can be built from a clean, documented environment.
+- Artifacts can be identified and validated.
+- Platform support statements match the environments actually tested.
+
+**Risk control:** Treat signing, notarization, release automation, and broader Linux matrices as follow-on hardening, not prerequisites for proving the core packaging architecture.
+
+### Roadmap rules
+
+- Work on one stage at a time; do not combine unrelated packaging layers in one change.
+- Keep each stage reviewable and preserve a known-good state before proceeding.
+- Prefer tests that fail at the boundary being changed.
+- When a test fails, identify whether the cause is resource discovery, Python distribution, native dependency resolution, GUI integration, or the packaging tool before changing code.
+- Do not add abstraction for hypothetical future needs. Let the proof of concept and second-application test reveal the extension points.
+- Update this document when evidence changes a decision; distinguish verified behaviour from assumptions and planned work.
+
+
+
+## 13. Definition of success
 
 The packaging work is successful when a developer can create an application from the Bedrock template, implement its functionality, configure its application-specific metadata and resources, and produce a functioning distributable for a supported platform using the documented packaging workflow.
 
