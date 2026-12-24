@@ -1,7 +1,7 @@
 # Bedrock Architecture
 
 > **Status:** Runtime foundation and initialization implemented; packaging and platform integration remain under validation  
-> **Last updated:** 2026-12-22
+> **Last updated:** 2026-12-24
 
 Bedrock is a reusable GitHub project template for cross-platform desktop applications built with Python, FastAPI, PyWebView, and standard web technologies. It provides recurring infrastructure while each application owns its domain logic, interface, API behaviour, and data model.
 
@@ -82,18 +82,18 @@ The backend can also be run directly with Uvicorn for browser-based development 
 
 The current template separates the desktop launcher, backend application factory, frontend assets, tests, and documentation.
 
-A derived application establishes its identity through the one-time initializer, which writes `.bedrock/identity.toml`; the runtime and frontend consume that record rather than maintaining independent display-name and application-ID defaults. The initializer renames the Python package, updates Python imports and the console entry point, and removes its one-time input file after successful validation. A derived application also adapts its FastAPI routes and services, frontend, application-specific settings, and tests.
+Runtime resources are owned by the application package under `src/<package>/resources/`. This currently contains the authoritative identity record and frontend. The runtime resolves them through Python resource APIs rather than from the repository root or process working directory. The initializer renames the entire package, writes the established identity into that resource tree, validates the expected frontend, and removes its one-time input file after successful validation. A derived application also adapts its FastAPI routes and services, frontend, application-specific settings, and tests.
 
 ## 5. Identity, configuration, versioning, and filesystem
 
-Established application identity is stored in `.bedrock/identity.toml` and loaded as an immutable `ApplicationIdentity` by the runtime. It is the source for the display name, stable application ID, description, Python import package, Python distribution name, and console executable. Identity is not overridden through environment variables.
+Established application identity is stored in `src/<package>/resources/identity.toml` and loaded as an immutable `ApplicationIdentity` through a shared runtime-resource interface. It is the source for the display name, stable application ID, description, Python import package, Python distribution name, and console executable. Identity is not overridden through environment variables.
 
 The Python import package, distribution name, and console executable are deliberately distinct:
 - **Package** determines the import namespace and `src/<package>` directory.
 - **Distribution** is the name used by Python packaging tools in `pyproject.toml`.
 - **Executable** is the command installed by the `[project.scripts]` entry point.
 
-The one-time `bedrock-init.toml` file supplies initial values. After initialization, the authoritative identity record is retained and the input file is removed. The initializer validates that the identity agrees with `pyproject.toml`, the source package directory, and the console entry point. A marker prevents accidental repeat initialization.
+The one-time `bedrock-init.toml` file supplies initial values. After initialization, the authoritative identity record is retained as a package resource and the input file is removed. The initializer validates that the identity agrees with `pyproject.toml`, the source package directory, console entry point, and packaged frontend structure. A marker prevents accidental repeat initialization.
 
 Versioning separates three concepts:
 - `[project].version` in `pyproject.toml` is the derived application's own version.
@@ -104,7 +104,7 @@ The initial application and template baseline versions are both `0.1.0`; they ev
 
 Operational runtime settings are supplied through environment variables and validated by the Bedrock settings model. They include debug mode, window dimensions, and startup and shutdown timeouts. The `BEDROCK_` namespace remains a framework-level convention rather than being rewritten for each derived application.
 
-Bedrock uses platformdirs to resolve per-user configuration, persistent data, cache, and log locations. Applications must not assume the current working directory is the repository root or that writable data belongs beside installed resources. Cleanup must not delete persistent user data.
+Bundled runtime resources are treated as read-only. Bedrock uses platformdirs to resolve per-user configuration, persistent data, cache, and log locations. Applications must not assume the current working directory is the repository root or that writable data belongs beside installed resources. Cleanup must not delete persistent user data.
 
 ## 6. Errors and background work
 
@@ -152,7 +152,7 @@ This favours transparency, adaptability, and low ceremony. If multiple applicati
 
 ## 12. Remaining work
 
-1. Complete native desktop integration checks on Linux and macOS for the current lifecycle implementation.
+1. Repeat native desktop integration checks after later lifecycle or packaged-artifact changes.
 2. Address platform-specific issues revealed by those checks.
 3. Establish repeatable packaging for each supported platform.
 4. Document how to instantiate, customize, and distribute derived applications.

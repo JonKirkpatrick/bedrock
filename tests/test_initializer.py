@@ -37,8 +37,10 @@ def config(**overrides):
 def make_project(root: Path):
     package_dir = root / "src" / TEMPLATE_PACKAGE
     package_dir.mkdir(parents=True)
+    resource_dir = package_dir / "resources"
+    frontend_dir = resource_dir / "frontend"
+    (frontend_dir / "assets").mkdir(parents=True)
     (root / "tests").mkdir()
-    (root / "frontend").mkdir()
     (root / ".bedrock").mkdir()
     (root / "pyproject.toml").write_text(
         "[project]\n"
@@ -60,7 +62,7 @@ def make_project(root: Path):
         f"from {TEMPLATE_PACKAGE}.config import Settings\n",
         encoding="utf-8",
     )
-    (root / "frontend" / "index.html").write_text(
+    (frontend_dir / "index.html").write_text(
         "<!doctype html>\n"
         '<html lang="en">\n'
         "  <head>\n"
@@ -73,6 +75,10 @@ def make_project(root: Path):
         "</html>\n",
         encoding="utf-8",
     )
+    (frontend_dir / "assets" / "app.js").write_text(
+        "export const starter = true;\n",
+        encoding="utf-8",
+    )
     (root / "bedrock-init.toml").write_text(
         '[application]\nname = "Example"\nid = "example"\n'
         'description = "Example"\n[python]\npackage = "example"\n'
@@ -83,7 +89,7 @@ def make_project(root: Path):
         '[bedrock]\nmetadata_schema_version = 1\nversion = "0.1.0"\n',
         encoding="utf-8",
     )
-    (root / ".bedrock" / "identity.toml").write_text(
+    (resource_dir / "identity.toml").write_text(
         '[application]\nname = "Bedrock Example"\nid = "bedrock-example"\n'
         'description = "A desktop application built from the Bedrock template"\n'
         '[python]\npackage = "bedrock"\ndistribution = "bedrock-desktop-app"\n'
@@ -154,7 +160,9 @@ def test_build_changes_only_rewrites_structural_python_and_packaging_identity(tm
     assert f"APP = {json.dumps(TEMPLATE_APP_NAME)}" in module
     assert f"IDENTIFIER = {json.dumps(TEMPLATE_APP_ID)}" in module
     assert f"ENV = {json.dumps(TEMPLATE_ENV_PREFIX + 'DEBUG')}" in module
-    assert tmp_path / "frontend" / "index.html" not in changes
+    assert (
+        tmp_path / "src" / TEMPLATE_PACKAGE / "resources" / "frontend" / "index.html" not in changes
+    )
 
 
 def test_dry_run_does_not_modify_project(tmp_path):
@@ -196,7 +204,7 @@ def test_initialize_renames_package_writes_identity_and_removes_input(tmp_path):
         in (initialized_package / "config.py").read_text()
     )
 
-    identity = tomllib.loads((tmp_path / ".bedrock" / "identity.toml").read_text())
+    identity = tomllib.loads((initialized_package / "resources" / "identity.toml").read_text())
     assert identity["application"]["name"] == settings.app_name
     assert identity["application"]["id"] == settings.app_id
     assert identity["python"] == {
@@ -233,7 +241,12 @@ def test_initialization_rolls_back_if_post_write_validation_fails(tmp_path, monk
     original_pyproject = (tmp_path / "pyproject.toml").read_bytes()
     original_source = (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_bytes()
     original_test = (tmp_path / "tests" / "test_example.py").read_bytes()
-    original_identity = (tmp_path / ".bedrock" / "identity.toml").read_bytes()
+    original_identity = (
+        tmp_path / "src" / TEMPLATE_PACKAGE / "resources" / "identity.toml"
+    ).read_bytes()
+    original_frontend = (
+        tmp_path / "src" / TEMPLATE_PACKAGE / "resources" / "frontend" / "index.html"
+    ).read_bytes()
     original_metadata = (tmp_path / ".bedrock" / "metadata.toml").read_bytes()
     original_config = (tmp_path / "bedrock-init.toml").read_bytes()
 
@@ -246,17 +259,32 @@ def test_initialization_rolls_back_if_post_write_validation_fails(tmp_path, monk
         initialize(tmp_path, config())
 
     # The failed initialization must leave the original project byte-for-byte
-    # intact, including its original package directory and identity metadata.
+    # intact, including its original package directory and runtime resources.
     assert (tmp_path / "pyproject.toml").read_bytes() == original_pyproject
     assert (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_bytes() == original_source
     assert (tmp_path / "tests" / "test_example.py").read_bytes() == original_test
-    assert (tmp_path / ".bedrock" / "identity.toml").read_bytes() == original_identity
+    assert (
+        tmp_path / "src" / TEMPLATE_PACKAGE / "resources" / "identity.toml"
+    ).read_bytes() == original_identity
+    assert (
+        tmp_path / "src" / TEMPLATE_PACKAGE / "resources" / "frontend" / "index.html"
+    ).read_bytes() == original_frontend
     assert (tmp_path / ".bedrock" / "metadata.toml").read_bytes() == original_metadata
     assert (tmp_path / "bedrock-init.toml").read_bytes() == original_config
     assert (tmp_path / "src" / TEMPLATE_PACKAGE).is_dir()
     assert not (tmp_path / "src" / config().package).exists()
     assert not (tmp_path / ".bedrock-initialized").exists()
     assert not list(tmp_path.rglob("*.bedrock-init-tmp"))
+
+
+def test_initialization_preserves_packaged_frontend_resources(tmp_path):
+    make_project(tmp_path)
+
+    initialize(tmp_path, config())
+
+    frontend = tmp_path / "src" / config().package / "resources" / "frontend"
+    assert (frontend / "index.html").is_file()
+    assert (frontend / "assets" / "app.js").is_file()
 
 
 @pytest.mark.parametrize(
@@ -274,6 +302,12 @@ def test_initialization_rolls_back_if_post_write_validation_fails(tmp_path, monk
                 '[bedrock]\nmetadata_schema_version = 99\nversion = "0.1.0"\n'
             ),
             "schema version",
+        ),
+        (
+            lambda root: (
+                root / "src" / "forma" / "resources" / "frontend" / "index.html"
+            ).unlink(),
+            "frontend entry point",
         ),
     ],
 )

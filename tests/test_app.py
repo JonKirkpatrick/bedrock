@@ -1,3 +1,11 @@
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from textwrap import dedent
+
 from fastapi.testclient import TestClient
 
 from bedrock.backend.app import create_app
@@ -51,3 +59,48 @@ def test_frontend_assets_are_served():
 
     assert response.status_code == 200
     assert "getIdentity" in response.text
+
+
+def test_application_resources_work_without_repository_layout(tmp_path, monkeypatch):
+    repository = Path(__file__).resolve().parents[1]
+    package_root = tmp_path / "isolated" / "bedrock"
+    shutil.copytree(repository / "src" / "bedrock", package_root)
+    environment = os.environ.copy()
+    environment["PYTHONPATH"] = str(package_root.parent)
+    monkeypatch.chdir(tmp_path)
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            dedent(
+                """\
+                import json
+                from fastapi.testclient import TestClient
+                from bedrock.backend.app import create_app
+                from bedrock.identity import load_identity
+
+                identity = load_identity()
+                with TestClient(create_app()) as client:
+                    health = client.get('/api/health')
+                    frontend = client.get('/')
+                print(json.dumps({
+                    'identity': identity.app_id,
+                    'health': health.json(),
+                    'frontend': frontend.text,
+                }))
+                """
+            ),
+        ],
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        check=False,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)
+    assert output["identity"] == "bedrock-example"
+    assert output["health"] == {"status": "ok", "application": "bedrock-example"}
+    assert "Your desktop application starts here." in output["frontend"]

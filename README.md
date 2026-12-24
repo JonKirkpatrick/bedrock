@@ -17,17 +17,18 @@ The template owns the recurring application infrastructure. Each application own
 ~~~text
 .
 ├── .bedrock/
-│   ├── identity.toml   # Established application identity
 │   └── metadata.toml   # Bedrock template provenance and metadata schema
 ├── src/bedrock/
 │   ├── backend/        # FastAPI application factory
 │   ├── desktop/        # PyWebView launcher and local server lifecycle
+│   ├── resources/
+│   │   ├── frontend/   # Read-only frontend assets
+│   │   └── identity.toml
 │   ├── config.py       # Operational runtime settings
 │   ├── identity.py     # Authoritative application identity
 │   └── paths.py        # Per-user OS-aware writable directories
 ├── scripts/
 │   └── initialize.py
-├── frontend/
 ├── tests/
 ├── ARCHITECTURE.md
 └── pyproject.toml
@@ -111,7 +112,7 @@ To inspect the per-user directories resolved for the current environment without
 bedrock --show-paths
 ~~~
 
-The command prints the configuration, data, cache, and log directories, along with the expected `application.log` file path. Application name and identifier come from `.bedrock/identity.toml`.
+The command prints the configuration, data, cache, and log directories, along with the expected `application.log` file path. Application name and identifier come from the packaged identity resource at `src/bedrock/resources/identity.toml`.
 
 While the window is open, a monitor watches for unexpected backend-thread termination and requests that the window close if the backend exits. Closing the window signals the monitor to stop, after which the launcher shuts down the backend. Shutdown is bounded and failures are reported rather than silently treated as successful cleanup.
 
@@ -125,7 +126,7 @@ Verify native launch, frontend/API communication, normal window-close cleanup, a
 
 ## Identity and configuration
 
-The established application identity is stored in `.bedrock/identity.toml`. It records the display name, stable application ID, description, Python import package, Python distribution name, and console executable. The runtime reads identity from this record; identity is not overridden through environment variables.
+The established application identity is stored in the package resource at `src/<package>/resources/identity.toml`. It records the display name, stable application ID, description, Python import package, Python distribution name, and console executable. The runtime reads identity through Python resource APIs; identity is not overridden through environment variables.
 
 The one-time `bedrock-init.toml` file is used immediately after creating a repository from the template. Edit it, inspect the proposed changes, then initialize:
 
@@ -165,12 +166,12 @@ Use semantic versioning for the Bedrock template baseline. Increment the metadat
 python -m pytest -v
 ~~~
 
-Tests exercise configuration validation, FastAPI construction, the health and identity endpoints, frontend asset serving, local server startup/readiness/shutdown, malformed health responses, backend-monitor decision logic, cleanup error handling, and initializer behaviour. They do not launch a native window.
+Tests exercise configuration validation, package-resource lookup, FastAPI construction, the health and identity endpoints, frontend asset serving outside the repository layout, local server startup/readiness/shutdown, malformed health responses, backend-monitor decision logic, cleanup error handling, and initializer behaviour. They do not launch a native window.
 
 ## Customizing the template
 
 1. Edit `bedrock-init.toml` and run the initializer as described above. The input file is removed after successful initialization.
-2. Replace the starter frontend in `frontend/`.
+2. Replace the starter frontend in `src/<package>/resources/frontend/`.
 3. Add application routes and services to the backend.
 4. Add application-specific settings without coupling them to Bedrock infrastructure.
 5. Add tests for the application's behaviour.

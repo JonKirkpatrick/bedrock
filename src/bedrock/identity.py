@@ -7,8 +7,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-IDENTITY_PATH = PROJECT_ROOT / ".bedrock" / "identity.toml"
+from bedrock.runtime_resources import read_text
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,10 +41,11 @@ class ApplicationIdentity:
             raise ValueError("identity.executable contains unsupported characters")
 
 
-def load_identity(path: Path = IDENTITY_PATH) -> ApplicationIdentity:
+def load_identity(path: Path | None = None) -> ApplicationIdentity:
     """Load the established application identity from its authoritative record."""
     try:
-        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+        content = read_text("identity.toml") if path is None else path.read_text(encoding="utf-8")
+        raw = tomllib.loads(content)
         application = raw["application"]
         python = raw["python"]
         return ApplicationIdentity(
@@ -59,4 +59,5 @@ def load_identity(path: Path = IDENTITY_PATH) -> ApplicationIdentity:
     except FileNotFoundError as exc:
         raise RuntimeError(f"Established application identity is missing: {path}") from exc
     except (tomllib.TOMLDecodeError, KeyError, TypeError) as exc:
-        raise ValueError(f"Invalid established application identity in {path}: {exc}") from exc
+        location = path or "packaged identity resource"
+        raise ValueError(f"Invalid established application identity in {location}: {exc}") from exc

@@ -246,11 +246,11 @@ These can be revisited when actual application and distribution requirements jus
 
 ## 11. Source-level packaging readiness audit
 
-A source-level audit of the repository's main branch was completed on 2026-12-24. This was a review of repository structure, source, configuration, and documentation. It did **not** build a wheel, install an artifact, build a native bundle, or test an installed application. The findings below are therefore architectural findings from source inspection, not claims of successful packaging validation.
+A source-level audit of the repository's pre-Stage-1 main branch was completed on 2026-12-24. This was a review of repository structure, source, configuration, and documentation. It did **not** build a wheel, install an artifact, build a native bundle, or test an installed application. The findings below record the original audit evidence and the implementation response; they are not claims of successful packaging validation.
 
 ### 11.1 Overall assessment
 
-The runtime foundation is a reasonable starting point, and the existing separation between the launcher, backend, frontend, identity, and writable application paths should be preserved. The repository is **not yet ready for native packaging** because runtime resource discovery still assumes the source-checkout layout.
+The runtime foundation is a reasonable starting point, and the existing separation between the launcher, backend, frontend, identity, and writable application paths should be preserved. The repository was **not ready for native packaging** because runtime resource discovery assumed the source-checkout layout. Stage 1 addresses that boundary before native tooling is selected.
 
 The first implementation objective is to make the application independent of the repository's directory structure. Selecting a native packaging backend before that boundary is corrected would risk hiding source-layout assumptions inside tool-specific configuration.
 
@@ -307,6 +307,8 @@ Execute these stages in order. Each stage should be a small, reviewable change w
 
 **Risk control:** No production code changes in this stage. This prevents pre-existing lifecycle or GUI issues from being misattributed to packaging.
 
+**Baseline recorded 2026-12-24:** Commit `8ea157f2352df471fe090d939019535b3682c7c33c7189290d7e2fae9f7f9447` passed 46 automated tests, Ruff lint, and formatting checks on Python 3.14.4. The maintainer reported passing native smoke tests on the Linux development environment and an Apple M5 macOS 27.2.1 system.
+
 ### Stage 1 — Define and implement the runtime resource boundary
 
 **First implementation priority**
@@ -336,6 +338,8 @@ Execute these stages in order. Each stage should be a small, reviewable change w
 - A disposable initialized application has the same resource conventions as the template.
 
 **Risk control:** Keep this change limited to resource location and initializer integration. Do not add a bundler, native dependencies, or packaging command yet. If the resource API proves incompatible with a candidate bundler, record the evidence and adjust the abstraction before proceeding.
+
+Stage 1 establishes `src/<package>/resources/` as the package-owned resource root. Runtime identity and frontend assets use the same `importlib.resources`-based interface, `.bedrock/metadata.toml` remains template provenance rather than a runtime resource, and writable locations remain under `AppPaths`. This resource boundary is implemented and covered by isolated-layout, frontend-serving, zip-style traversable, initializer, and rollback tests. Explicit wheel package-data inclusion and built-artifact inspection remain Stage 2.
 
 ### Stage 2 — Make the Python distribution complete
 

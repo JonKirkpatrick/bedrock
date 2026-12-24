@@ -52,7 +52,7 @@ Do not weaken these invariants merely to simplify tests or packaging.
 
 ## Identity, initialization, and versioning
 
-- `.bedrock/identity.toml` is the authoritative established application identity.
+- `src/<package>/resources/identity.toml` is the authoritative established application identity.
 - `.bedrock/metadata.toml` records the Bedrock template baseline and metadata schema version. It is not the derived application's release version.
 - `[project].version` in `pyproject.toml` belongs to the application in this repository.
 - `bedrock-init.toml` is the one-time input used by someone creating a project from this template.
@@ -64,6 +64,7 @@ When changing initializer behaviour, preserve rollback guarantees and test both 
 
 ## Filesystem and resources
 
+- Use Python package resources for read-only identity and frontend assets.
 - Use `AppPaths` / platformdirs for per-user configuration, data, cache, and log locations.
 - Do not write persistent user data into the repository, current working directory, or installed application bundle.
 - Do not assume the process current working directory is the repository root.

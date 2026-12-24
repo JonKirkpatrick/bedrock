@@ -2,6 +2,7 @@ import pytest
 
 from bedrock.config import Settings
 from bedrock.identity import ApplicationIdentity, load_identity
+from bedrock.runtime_resources import resource
 
 
 def test_loads_authoritative_identity():
@@ -14,6 +15,13 @@ def test_loads_authoritative_identity():
     assert identity.package.isidentifier()
     assert identity.distribution.strip()
     assert identity.executable.strip()
+
+
+def test_authoritative_identity_is_a_package_resource():
+    identity_resource = resource("identity.toml")
+
+    assert identity_resource.is_file()
+    assert load_identity().package == "bedrock"
 
 
 def test_settings_use_authoritative_identity(monkeypatch):

@@ -18,8 +18,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "bedrock-init.toml"
 MARKER_PATH = ROOT / ".bedrock-initialized"
-IDENTITY_PATH = Path(".bedrock/identity.toml")
 METADATA_PATH = Path(".bedrock/metadata.toml")
+IDENTITY_RESOURCE = Path("resources/identity.toml")
+FRONTEND_RESOURCE = Path("resources/frontend")
 
 PACKAGE_PATTERN = re.compile(r"^[A-Za-z_]\w*$")
 DIST_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
@@ -100,20 +101,50 @@ def _python_files(root: Path):
             yield path
 
 
-def _load_template_python_identity(root: Path) -> dict[str, str]:
-    """Read the template Python package, distribution, and command coordinates."""
+def _project_python_coordinates(root: Path) -> dict[str, str]:
+    """Read Python coordinates from the template's console entry point."""
     try:
-        identity = tomllib.loads((root / IDENTITY_PATH).read_text(encoding="utf-8"))
-        python = identity["python"]
+        project_data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+        project = project_data["project"]
+        scripts = project["scripts"]
+        if not isinstance(scripts, dict) or len(scripts) != 1:
+            raise ValueError("pyproject.toml must define exactly one console entry point")
+        executable, entry_point = next(iter(scripts.items()))
+        package, separator, target = str(entry_point).partition(":")
+        if separator != ":" or target != "main":
+            raise ValueError("Unexpected Bedrock console entry point")
+        launcher_suffix = ".desktop.launcher"
+        if not package.endswith(launcher_suffix):
+            raise ValueError("Unexpected Bedrock console entry point")
         values = {
-            "package": python["package"],
-            "distribution": python["distribution"],
-            "executable": python["executable"],
+            "package": package[: -len(launcher_suffix)],
+            "distribution": project["name"],
+            "executable": executable,
         }
     except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError) as exc:
-        raise ValueError(f"Template identity is incomplete or invalid: {exc}") from exc
+        raise ValueError(f"Invalid Bedrock pyproject.toml: {exc}") from exc
     if not all(isinstance(value, str) and value.strip() for value in values.values()):
-        raise ValueError("Template Python identity fields must be non-empty strings")
+        raise ValueError("Template Python coordinates must be non-empty strings")
+    return values
+
+
+def _load_template_python_identity(root: Path) -> dict[str, str]:
+    """Verify the packaged identity agrees with the current Python coordinates."""
+    values = _project_python_coordinates(root)
+    identity_path = root / "src" / values["package"] / IDENTITY_RESOURCE
+    try:
+        identity = tomllib.loads(identity_path.read_text(encoding="utf-8"))
+        python = identity["python"]
+    except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError) as exc:
+        raise ValueError(f"Template identity is incomplete or invalid: {exc}") from exc
+
+    expected = {
+        "package": python.get("package"),
+        "distribution": python.get("distribution"),
+        "executable": python.get("executable"),
+    }
+    if expected != values:
+        raise ValueError("Template identity does not match pyproject.toml Python coordinates")
     return values
 
 
@@ -198,12 +229,14 @@ def _identity_content(config: InitConfig) -> str:
 def validate_initialized_project(root: Path) -> None:
     """Verify identity, package layout, distribution metadata, and template provenance."""
     try:
-        identity = tomllib.loads((root / IDENTITY_PATH).read_text(encoding="utf-8"))
+        coordinates = _project_python_coordinates(root)
+        package_dir = root / "src" / coordinates["package"]
+        identity = tomllib.loads((package_dir / IDENTITY_RESOURCE).read_text(encoding="utf-8"))
         metadata = tomllib.loads((root / METADATA_PATH).read_text(encoding="utf-8"))
-        project_data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
         application = identity["application"]
         python = identity["python"]
         bedrock = metadata["bedrock"]
+        project_data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
         project = project_data["project"]
         scripts = project["scripts"]
     except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError) as exc:
@@ -217,8 +250,12 @@ def validate_initialized_project(root: Path) -> None:
         raise ValueError(
             "Identity package/executable does not match the pyproject console entry point"
         )
-    if not (root / "src" / str(python.get("package"))).is_dir():
+    if not package_dir.is_dir():
         raise ValueError("Identity package does not match the src package directory")
+    if not (package_dir / FRONTEND_RESOURCE / "index.html").is_file():
+        raise ValueError("Packaged frontend entry point is missing")
+    if not (package_dir / FRONTEND_RESOURCE / "assets").is_dir():
+        raise ValueError("Packaged frontend assets directory is missing")
     if not all(application.get(key) for key in ("name", "id", "description")):
         raise ValueError("Application identity fields must be populated")
     if not isinstance(python.get("package"), str) or not PACKAGE_PATTERN.fullmatch(
@@ -276,7 +313,7 @@ def initialize(root: Path, config: InitConfig, *, dry_run: bool = False) -> list
     if config.package != template_identity["package"] and new_package_dir.exists():
         raise ValueError(f"Target package directory already exists: {new_package_dir}")
 
-    identity_path = root / IDENTITY_PATH
+    identity_path = old_package_dir / IDENTITY_RESOURCE
     changes[identity_path] = _identity_content(config)
 
     actions = [f"Update {path.relative_to(root)}" for path in changes]
