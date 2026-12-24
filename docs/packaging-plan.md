@@ -1,7 +1,7 @@
 # Packaging Plan and Requirements
 
-> **Status:** Planning and investigation  
-> **Last updated:** 2026-12-19  
+> **Status:** Planning and tool evaluation; no packaging backend selected  
+> **Last updated:** 2026-12-24  
 > **Scope:** Native application distribution for applications created from the Bedrock template
 
 ## 1. Purpose
@@ -24,6 +24,8 @@ Each derived application should supply its own identity, presentation assets, ap
 
 The packaging interface should be consistent across supported platforms even where the underlying build tools and output formats differ.
 
+The implementation should remain deliberately small. We should not build a packaging framework, plugin system, or elaborate abstraction before a concrete application requirement demonstrates the need.
+
 ## 3. Target platforms and deliverables
 
 The initial platform targets are:
@@ -34,6 +36,8 @@ The initial platform targets are:
 | Linux | AppImage or another suitable portable application format | To investigate |
 
 These are candidate formats, not final commitments. The packaging investigation should compare practical build, runtime, dependency, installation, and distribution characteristics before selecting them.
+
+Builds should initially be performed and validated on their target operating systems unless investigation demonstrates a reliable alternative. Cross-compilation should not be assumed.
 
 Linux distributions differ in their native library and desktop integration conventions. A portable format may not eliminate every host dependency, particularly for GTK and WebKitGTK. The project must document any runtime prerequisites and avoid claiming broader compatibility than has been tested.
 
@@ -47,7 +51,7 @@ The desired ordinary workflow is intentionally small:
 2. Configure the application's identity and metadata.
 3. Implement the application's frontend, backend, and domain functionality.
 4. Add application-specific dependencies and resources using the documented conventions.
-5. Run the Bedrock packaging command for the current platform.
+5. Run one documented Bedrock packaging command for the current platform.
 6. Retrieve the resulting distributable from a predictable output directory.
 
 The exact command and configuration format remain open until the packaging technology has been evaluated. A command such as `python -m build_tools.package` is illustrative only, not a prescribed interface.
@@ -65,9 +69,9 @@ Packaging metadata should be declared in one clear, documented location and reus
 - Application icon and other platform-specific presentation assets.
 - Optional packaging settings needed for platform integration.
 
-The existing runtime settings already establish application name and identifier conventions. The packaging design should build on those conventions rather than create competing sources of truth.
+The existing runtime identity already establishes application name and identifier conventions. The packaging design should build on those conventions rather than create competing sources of truth.
 
-The exact relationship between runtime configuration and build-time metadata must be decided during implementation. Build-time metadata should not depend on mutable environment settings in ways that make release output ambiguous.
+The exact relationship between runtime identity and build-time metadata must be decided during implementation. Build-time metadata should not depend on mutable environment settings in ways that make release output ambiguous. The derived application's `[project].version` remains its application version; the Bedrock template baseline version is provenance metadata, not the packaged application's release version.
 
 ### 4.2 Application resources
 
@@ -117,7 +121,7 @@ A derived application should be able to customize its own metadata, icons, resou
 
 Where automatic discovery is insufficient, the packaging system should provide documented extension points. These should be narrow and explicit rather than requiring developers to maintain a fork of generic packaging scripts.
 
-Any customization mechanism should be tested against the template workflow so that it remains available to applications created from the repository template.
+Any customization mechanism should be tested against the template workflow so that it remains available to applications created from the repository template. Do not introduce extension machinery speculatively; establish the ordinary path first and add only the hooks that real requirements demand.
 
 ## 5. Architectural responsibilities
 
@@ -131,6 +135,8 @@ Packaging code should not become a runtime dependency of the installed applicati
 The packaging machinery must be included in the Bedrock template repository so that a derived application can package itself independently. It must not rely on the original Bedrock repository being present on the developer's machine or on an unpublished local tool installation.
 
 A platform-neutral developer-facing command may dispatch to platform-specific build implementations. The internal directory structure and choice of packaging backend are intentionally undecided.
+
+Bedrock is a GitHub template repository, not a separately distributed framework package. The packaging workflow must therefore be present in each repository created from the template; it cannot depend on a centrally installed Bedrock packaging service.
 
 ## 6. Runtime behaviour that packaging must preserve
 
@@ -151,7 +157,7 @@ The packaged application should not require a separately installed Python interp
 
 ## 7. Build and distribution considerations
 
-The packaging process should be repeatable and should produce identifiable outputs in a predictable location, such as a dedicated build or distribution directory.
+The packaging process should be repeatable and should produce identifiable outputs in a predictable location, such as a dedicated `dist/` directory.
 
 The investigation should consider:
 
@@ -187,7 +193,7 @@ The investigation should compare candidates against at least these criteria:
 - Ease of customization by derived applications.
 - Maintenance burden and quality of documentation.
 
-A proof of concept should be built before committing to a packaging architecture.
+A proof of concept should be built before committing to a packaging architecture. Avoid selecting a tool solely because it produces a successful build on the development machine; installed-artifact behaviour and the repeatability of the derived-app workflow are the deciding criteria.
 
 ## 9. Validation strategy
 
@@ -240,7 +246,7 @@ These can be revisited when actual application and distribution requirements jus
 
 ## 11. Proposed implementation phases
 
-1. **Define the packaging contract.** Confirm the developer workflow, metadata conventions, resource layout, dependency expectations, and initial platform deliverables.
+1. **Confirm the packaging contract.** Keep the developer workflow, metadata conventions, resource layout, dependency expectations, and initial platform deliverables aligned with the requirements above.
 2. **Evaluate candidate tools.** Compare the leading approaches against the contract, with particular attention to PyWebView and native dependencies.
 3. **Build a minimal proof of concept.** Package the existing Bedrock example on macOS and Linux and validate the installed artifacts.
 4. **Make the process reusable.** Incorporate packaging scripts, configuration conventions, and documentation into the template itself.
