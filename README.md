@@ -183,6 +183,28 @@ The source distribution intentionally includes the runtime package and resources
 metadata, README, license, and automated tests. Repository-only tooling, CI configuration,
 documentation, development environments, caches, and prior build output are excluded.
 
+The automated suite also installs the built wheel into a fresh virtual environment outside
+the checkout, runs the installed console entry point and backend from an unrelated working
+directory, and verifies that writable locations remain user-scoped.
+
+On Linux, a separately installed native desktop still requires the GTK/WebKitGTK system
+prerequisites and the PyWebView GTK extra documented above. These are host-platform
+requirements; they are not supplied by the ordinary Python wheel. On macOS, PyWebView uses
+the operating system's Cocoa/WebKit support.
+
+To manually validate an installed wheel, create a virtual environment outside the checkout,
+install the built wheel, and launch from another working directory:
+
+~~~bash
+python -m venv /path/to/bedrock-stage3-venv
+/path/to/bedrock-stage3-venv/bin/python -m pip install dist/*.whl
+cd /path/outside/the/checkout
+/path/to/bedrock-stage3-venv/bin/bedrock
+~~~
+
+On Linux, install `pywebview[gtk]` and the documented GTK/WebKitGTK system prerequisites in
+that environment before native launch.
+
 ## Customizing the template
 
 1. Edit `bedrock-init.toml` and run the initializer as described above. The input file is removed after successful initialization.

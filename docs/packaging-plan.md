@@ -1,6 +1,6 @@
 # Packaging Plan and Requirements
 
-> **Status:** Stage 2 Python distribution complete and validated; no packaging backend selected
+> **Status:** Stage 3 clean installed-wheel validation underway; no packaging backend selected
 > **Last updated:** 2026-12-24  
 > **Scope:** Native application distribution for applications created from the Bedrock template
 
@@ -367,7 +367,7 @@ Stage 1 native smoke tests were independently verified by the project owner on L
 
 **Risk control:** Keep this as a standard Python packaging task. Do not try to solve native app bundles, AppImage, GTK, code signing, or installer concerns here.
 
-Stage 2 adds rename-safe package-data configuration, an isolated sdist-and-wheel build, and automated artifact inspection. Validation confirms the template wheel and sdist contain the runtime package, identity, frontend assets, and console entry point; repository-only files are excluded from the wheel. A disposable initialized application also builds with its renamed package and an added nested resource. Clean installation and installed-application runtime checks remain Stage 3.
+Stage 2 adds rename-safe package-data configuration, an isolated sdist-and-wheel build, and automated artifact inspection. Validation confirms the template wheel and sdist contain the runtime package, identity, frontend assets, and console entry point; repository-only files are excluded from the wheel. A disposable initialized application also builds with its renamed package and an added nested resource.
 
 ### Stage 3 — Validate a clean installed Python application
 
@@ -392,6 +392,8 @@ Stage 2 adds rename-safe package-data configuration, an isolated sdist-and-wheel
 - A native launch attempt is successful where the test host supports it, or any remaining GUI limitation is clearly isolated to native integration.
 
 **Risk control:** This is the decisive checkpoint for the Python distribution. Do not proceed to native bundling while the wheel still relies on files from the repository.
+
+Stage 3 automation now builds and installs the wheel into a fresh external virtual environment, verifies the installed console entry point, exercises the installed backend and frontend from an unrelated working directory, and confirms all writable paths remain under isolated user locations. Installed-artifact native desktop smoke testing remains a manual platform check.
 
 ### Stage 4 — Evaluate and select the native packaging backend
 
