@@ -124,6 +124,13 @@ def _load_template_python_identity(root: Path) -> dict[str, str]:
         ) from exc
     if not all(isinstance(value, str) and value.strip() for value in values.values()):
         raise ValueError("Template Python identity fields must be non-empty strings")
+    if not PACKAGE_PATTERN.fullmatch(values["package"]):
+        raise ValueError("Template identity package must be a valid Python identifier")
+    expected_identity_path = root / "src" / values["package"] / IDENTITY_RESOURCE
+    if identity_paths[0].resolve() != expected_identity_path.resolve():
+        raise ValueError(
+            "Template identity package does not match the directory containing identity.toml"
+        )
     if project.get("name") != values["distribution"]:
         raise ValueError(
             "Template identity distribution does not match pyproject.toml project.name"
