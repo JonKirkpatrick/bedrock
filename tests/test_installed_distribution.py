@@ -7,6 +7,7 @@ from pathlib import Path
 from textwrap import dedent
 
 REPOSITORY = Path(__file__).resolve().parents[1]
+SUBPROCESS_TIMEOUT_SECONDS = 180
 
 
 def _run(
@@ -19,6 +20,7 @@ def _run(
         capture_output=True,
         check=False,
         text=True,
+        timeout=SUBPROCESS_TIMEOUT_SECONDS,
     )
 
 
