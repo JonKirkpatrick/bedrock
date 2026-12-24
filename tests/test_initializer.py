@@ -167,9 +167,7 @@ def test_build_changes_only_rewrites_structural_python_and_packaging_identity(tm
 
 def test_build_changes_rejects_identity_package_directory_mismatch(tmp_path):
     make_project(tmp_path)
-    identity_path = (
-        tmp_path / "src" / TEMPLATE_PACKAGE / "resources" / "identity.toml"
-    )
+    identity_path = tmp_path / "src" / TEMPLATE_PACKAGE / "resources" / "identity.toml"
     identity = identity_path.read_text(encoding="utf-8")
     identity_path.write_text(
         identity.replace('package = "bedrock"', 'package = "some_other_package"'),
