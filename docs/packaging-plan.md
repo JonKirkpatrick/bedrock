@@ -1,6 +1,6 @@
 # Packaging Plan and Requirements
 
-> **Status:** Stage 3 clean installed-wheel validation underway; no packaging backend selected
+> **Status:** Stages 0–3 complete; Stage 4 native packaging backend evaluation next; no packaging backend selected
 > **Last updated:** 2026-12-24  
 > **Scope:** Native application distribution for applications created from the Bedrock template
 
@@ -393,7 +393,9 @@ Stage 2 adds rename-safe package-data configuration, an isolated sdist-and-wheel
 
 **Risk control:** This is the decisive checkpoint for the Python distribution. Do not proceed to native bundling while the wheel still relies on files from the repository.
 
-Stage 3 automation now builds and installs the wheel into a fresh external virtual environment, verifies the installed console entry point, exercises the installed backend and frontend from an unrelated working directory, and confirms all writable paths remain under isolated user locations. Installed-artifact native desktop smoke testing remains a manual platform check.
+Stage 3 automation builds and installs the wheel into a fresh external virtual environment, verifies the installed console entry point, exercises the installed backend and frontend from an unrelated working directory, and confirms all writable paths remain under isolated user locations.
+
+**Manual installed-wheel validation completed 2026-12-24:** The project owner repeated the clean-install smoke test on Linux and macOS. On both platforms, the wheel was installed into an external virtual environment and exercised from outside the checkout; the installed executable, backend health endpoint, frontend and static assets, per-user writable directories, and clean backend shutdown all behaved as expected. On macOS, the installed `bedrock` executable was also launched as a native desktop application and opened its PyWebView window. The Linux installed-wheel native-window launch is not recorded as verified by this test. Stage 3's installed Python distribution and resource/runtime exit criteria are met; native bundle creation remains the work of later stages.
 
 ### Stage 4 — Evaluate and select the native packaging backend
 
