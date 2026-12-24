@@ -10,7 +10,7 @@ Bedrock is a GitHub project template for cross-platform desktop applications bui
 
 The template owns the recurring application infrastructure. Each application owns its domain logic, API routes, interface, and data model.
 
-> This repository is an early scaffold. Browser and native desktop launch have been verified on Linux and macOS, and Python source and wheel distributions are implemented and validated. Native application packaging remains outstanding.
+> This repository is an early scaffold. Browser and native desktop launch have been verified on Linux and macOS. Python source and wheel distributions are implemented and validated, including manual clean-install smoke tests of the installed wheel on both platforms. The installed `bedrock` executable has also launched its native window on macOS. Native application packaging remains outstanding.
 
 ## Project layout
 
@@ -123,6 +123,8 @@ Each LocalServer instance is single-use. If startup or GUI execution fails, the 
 The automated test suite does not launch a native window. After changing the desktop lifecycle, run the manual checks on each supported operating system using the checklist in [docs/desktop-smoke-test.md](docs/desktop-smoke-test.md).
 
 Verify native launch, frontend/API communication, normal window-close cleanup, and immediate relaunch. The backend monitor's unit test does not prove that cross-thread window destruction works with every platform GUI backend.
+
+The installed-wheel smoke test has also been completed manually on Linux and macOS from clean virtual environments outside the checkout. The installed console executable, backend, frontend resources, per-user writable paths, and shutdown were verified on both platforms. The native window was additionally launched successfully from the installed executable on macOS; this result does not yet establish installed-wheel GUI launch on Linux.
 
 ## Identity and configuration
 
