@@ -73,7 +73,7 @@ When changing initializer behaviour, preserve rollback guarantees and test both 
 
 ## Packaging direction
 
-Packaging is not implemented yet, and no packaging backend or final artifact format has been selected.
+Python source and wheel distribution packaging is implemented and validated. Native packaging is not implemented, and no native packaging backend or final artifact format has been selected.
 
 The intended outcome is a reusable packaging workflow inherited by every repository created from Bedrock:
 

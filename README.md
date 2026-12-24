@@ -168,6 +168,17 @@ python -m pytest -v
 
 Tests exercise configuration validation, package-resource lookup, FastAPI construction, the health and identity endpoints, frontend asset serving outside the repository layout, local server startup/readiness/shutdown, malformed health responses, backend-monitor decision logic, cleanup error handling, and initializer behaviour. They do not launch a native window.
 
+## Build and inspect the Python distribution
+
+Build the source distribution and wheel in an isolated build environment:
+
+~~~bash
+python -m build
+~~~
+
+The artifacts are written to `dist/`. At this stage, this validates the ordinary Python
+distribution only; it does not produce or validate a native desktop application bundle.
+
 ## Customizing the template
 
 1. Edit `bedrock-init.toml` and run the initializer as described above. The input file is removed after successful initialization.

@@ -1,6 +1,6 @@
 # Bedrock Architecture
 
-> **Status:** Runtime foundation and initialization implemented; packaging and platform integration remain under validation  
+> **Status:** Runtime foundation, initialization, and Python distribution validated; native packaging remains under investigation
 > **Last updated:** 2026-12-24
 
 Bedrock is a reusable GitHub project template for cross-platform desktop applications built with Python, FastAPI, PyWebView, and standard web technologies. It provides recurring infrastructure while each application owns its domain logic, interface, API behaviour, and data model.
@@ -124,7 +124,7 @@ Applications that handle sensitive data or expose privileged operating-system op
 
 ## 8. Packaging and platform support
 
-The initial targets are macOS and Linux. Native desktop launch has been exercised in development environments on both platforms, but the current lifecycle implementation still requires platform smoke checks. Packaging is not yet implemented.
+The initial targets are macOS and Linux. Native desktop launch has been exercised in development environments on both platforms. The source and wheel distributions now include the runtime code and package-owned resources, but native application packaging is not yet implemented.
 
 Packaging work should establish repeatable conventions for a native entry point, icons and platform resources, a controlled Python runtime and dependency strategy, installed resource resolution, writable user directories, and an uninstall story that distinguishes application files from user data.
 

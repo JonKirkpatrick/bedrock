@@ -1,6 +1,6 @@
 # Packaging Plan and Requirements
 
-> **Status:** Stage 1 runtime-resource boundary implemented and under validation; no packaging backend selected
+> **Status:** Stage 2 Python distribution complete and validated; no packaging backend selected
 > **Last updated:** 2026-12-24  
 > **Scope:** Native application distribution for applications created from the Bedrock template
 
@@ -339,7 +339,9 @@ Execute these stages in order. Each stage should be a small, reviewable change w
 
 **Risk control:** Keep this change limited to resource location and initializer integration. Do not add a bundler, native dependencies, or packaging command yet. If the resource API proves incompatible with a candidate bundler, record the evidence and adjust the abstraction before proceeding.
 
-Stage 1 establishes `src/<package>/resources/` as the package-owned resource root. Runtime identity and frontend assets use the same `importlib.resources`-based interface, `.bedrock/metadata.toml` remains template provenance rather than a runtime resource, and writable locations remain under `AppPaths`. The resource boundary is implemented and under validation; Python distribution work and built-artifact inspection remain Stage 2.
+Stage 1 establishes `src/<package>/resources/` as the package-owned resource root. Runtime identity and frontend assets use the same `importlib.resources`-based interface, `.bedrock/metadata.toml` remains template provenance rather than a runtime resource, and writable locations remain under `AppPaths`. The resource boundary is implemented and validated.
+
+Stage 1 native smoke tests were independently verified by the project owner on Linux and macOS after the resource-boundary review follow-up. Stage 2 follows that validated boundary.
 
 ### Stage 2 — Make the Python distribution complete
 
@@ -364,6 +366,8 @@ Stage 1 establishes `src/<package>/resources/` as the package-owned resource roo
 - No native bundler is needed to demonstrate the result.
 
 **Risk control:** Keep this as a standard Python packaging task. Do not try to solve native app bundles, AppImage, GTK, code signing, or installer concerns here.
+
+Stage 2 adds rename-safe package-data configuration, an isolated sdist-and-wheel build, and automated artifact inspection. Validation confirms the template wheel and sdist contain the runtime package, identity, frontend assets, and console entry point; repository-only files are excluded from the wheel. A disposable initialized application also builds with its renamed package and an added nested resource. Clean installation and installed-application runtime checks remain Stage 3.
 
 ### Stage 3 — Validate a clean installed Python application
 
