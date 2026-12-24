@@ -7,8 +7,12 @@ from bedrock.identity import ApplicationIdentity, load_identity
 
 def test_health_endpoint_reports_application_identity():
     identity = ApplicationIdentity(
-        name="Test App", app_id="test-app", description="Test",
-        package="test_app", distribution="test-distribution", executable="test-app",
+        name="Test App",
+        app_id="test-app",
+        description="Test",
+        package="test_app",
+        distribution="test-distribution",
+        executable="test-app",
     )
     app = create_app(Settings(identity=identity))
 

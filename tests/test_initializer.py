@@ -23,9 +23,9 @@ TEMPLATE_EYEBROW = "BEDROCK" + " STARTER"
 
 def config(**overrides):
     values = {
-        "app_name": "Forma: A \"Better\" Tool",
+        "app_name": 'Forma: A "Better" Tool',
         "app_id": "forma-tool",
-        "description": "A tool for \"structured\" work",
+        "description": 'A tool for "structured" work',
         "package": "forma",
         "distribution": "forma-distribution",
         "executable": "forma-tool",
@@ -150,10 +150,10 @@ def test_build_changes_only_rewrites_structural_python_and_packaging_identity(tm
     assert 'description = "A tool for \\"structured\\" work"' in pyproject
     assert 'forma-tool = "forma.desktop.launcher:main"' in pyproject
     module = changes[tmp_path / "src" / TEMPLATE_PACKAGE / "config.py"]
-    assert 'from forma.identity import ApplicationIdentity' in module
-    assert f'APP = {json.dumps(TEMPLATE_APP_NAME)}' in module
-    assert f'IDENTIFIER = {json.dumps(TEMPLATE_APP_ID)}' in module
-    assert f'ENV = {json.dumps(TEMPLATE_ENV_PREFIX + "DEBUG")}' in module
+    assert "from forma.identity import ApplicationIdentity" in module
+    assert f"APP = {json.dumps(TEMPLATE_APP_NAME)}" in module
+    assert f"IDENTIFIER = {json.dumps(TEMPLATE_APP_ID)}" in module
+    assert f"ENV = {json.dumps(TEMPLATE_ENV_PREFIX + 'DEBUG')}" in module
     assert tmp_path / "frontend" / "index.html" not in changes
 
 
@@ -187,12 +187,14 @@ def test_initialize_renames_package_writes_identity_and_removes_input(tmp_path):
     assert pyproject["project"]["scripts"] == {
         settings.executable: f"{settings.package}.desktop.launcher:main"
     }
-    assert f"from {settings.package}.config import Settings" in (
-        tmp_path / "tests" / "test_example.py"
-    ).read_text()
-    assert f"from {settings.package}.identity import ApplicationIdentity" in (
-        initialized_package / "config.py"
-    ).read_text()
+    assert (
+        f"from {settings.package}.config import Settings"
+        in (tmp_path / "tests" / "test_example.py").read_text()
+    )
+    assert (
+        f"from {settings.package}.identity import ApplicationIdentity"
+        in (initialized_package / "config.py").read_text()
+    )
 
     identity = tomllib.loads((tmp_path / ".bedrock" / "identity.toml").read_text())
     assert identity["application"]["name"] == settings.app_name
@@ -260,13 +262,19 @@ def test_initialization_rolls_back_if_post_write_validation_fails(tmp_path, monk
 @pytest.mark.parametrize(
     ("mutate", "message"),
     [
-        (lambda root: (root / "pyproject.toml").write_text(
-            '[project]\nname = "wrong-dist"\nversion = "0.1.0"\n'
-            '[project.scripts]\nforma-tool = "forma.desktop.launcher:main"\n'
-        ), "distribution"),
-        (lambda root: (root / ".bedrock" / "metadata.toml").write_text(
-            '[bedrock]\nmetadata_schema_version = 99\nversion = "0.1.0"\n'
-        ), "schema version"),
+        (
+            lambda root: (root / "pyproject.toml").write_text(
+                '[project]\nname = "wrong-dist"\nversion = "0.1.0"\n'
+                '[project.scripts]\nforma-tool = "forma.desktop.launcher:main"\n'
+            ),
+            "distribution",
+        ),
+        (
+            lambda root: (root / ".bedrock" / "metadata.toml").write_text(
+                '[bedrock]\nmetadata_schema_version = 99\nversion = "0.1.0"\n'
+            ),
+            "schema version",
+        ),
     ],
 )
 def test_validation_rejects_inconsistent_or_unsupported_metadata(tmp_path, mutate, message):

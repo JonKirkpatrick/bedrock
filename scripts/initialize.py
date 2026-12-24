@@ -61,7 +61,12 @@ def load_config(path: Path = CONFIG_PATH) -> InitConfig:
         raise ValueError(f"Missing or invalid configuration field: {exc}") from exc
 
     for field_name in (
-        "app_name", "app_id", "description", "package", "distribution", "executable"
+        "app_name",
+        "app_id",
+        "description",
+        "package",
+        "distribution",
+        "executable",
     ):
         value = getattr(config, field_name)
         if not isinstance(value, str) or not value.strip():
@@ -72,7 +77,9 @@ def load_config(path: Path = CONFIG_PATH) -> InitConfig:
     if not PACKAGE_PATTERN.fullmatch(config.package):
         raise ValueError("python.package must be a valid Python identifier")
     if not DIST_NAME_PATTERN.fullmatch(config.distribution):
-        raise ValueError("python.distribution may contain letters, digits, hyphens, and underscores")
+        raise ValueError(
+            "python.distribution may contain letters, digits, hyphens, and underscores"
+        )
     if not DIST_NAME_PATTERN.fullmatch(config.executable):
         raise ValueError("python.executable may contain letters, digits, hyphens, and underscores")
 
@@ -206,21 +213,29 @@ def validate_initialized_project(root: Path) -> None:
         raise ValueError("pyproject.toml must define an application version")
     if project.get("name") != python.get("distribution"):
         raise ValueError("Identity distribution does not match pyproject.toml project.name")
-    if scripts.get(python.get("executable")) != (
-        f"{python.get('package')}.desktop.launcher:main"
-    ):
-        raise ValueError("Identity package/executable does not match the pyproject console entry point")
+    if scripts.get(python.get("executable")) != (f"{python.get('package')}.desktop.launcher:main"):
+        raise ValueError(
+            "Identity package/executable does not match the pyproject console entry point"
+        )
     if not (root / "src" / str(python.get("package"))).is_dir():
         raise ValueError("Identity package does not match the src package directory")
     if not all(application.get(key) for key in ("name", "id", "description")):
         raise ValueError("Application identity fields must be populated")
-    if not isinstance(python.get("package"), str) or not PACKAGE_PATTERN.fullmatch(python["package"]):
+    if not isinstance(python.get("package"), str) or not PACKAGE_PATTERN.fullmatch(
+        python["package"]
+    ):
         raise ValueError("Identity package must be a valid Python identifier")
-    if not isinstance(python.get("distribution"), str) or not DIST_NAME_PATTERN.fullmatch(python["distribution"]):
+    if not isinstance(python.get("distribution"), str) or not DIST_NAME_PATTERN.fullmatch(
+        python["distribution"]
+    ):
         raise ValueError("Identity distribution contains unsupported characters")
-    if not isinstance(python.get("executable"), str) or not DIST_NAME_PATTERN.fullmatch(python["executable"]):
+    if not isinstance(python.get("executable"), str) or not DIST_NAME_PATTERN.fullmatch(
+        python["executable"]
+    ):
         raise ValueError("Identity executable contains unsupported characters")
-    if not isinstance(application.get("id"), str) or not APP_ID_PATTERN.fullmatch(application["id"]):
+    if not isinstance(application.get("id"), str) or not APP_ID_PATTERN.fullmatch(
+        application["id"]
+    ):
         raise ValueError("Application ID must be a lowercase hyphen-separated identifier")
     if bedrock.get("metadata_schema_version") != 1:
         raise ValueError("Unsupported Bedrock metadata schema version")
@@ -266,9 +281,7 @@ def initialize(root: Path, config: InitConfig, *, dry_run: bool = False) -> list
 
     actions = [f"Update {path.relative_to(root)}" for path in changes]
     if config.package != template_identity["package"]:
-        actions.append(
-            f"Rename src/{template_identity['package']} to src/{config.package}"
-        )
+        actions.append(f"Rename src/{template_identity['package']} to src/{config.package}")
     actions.extend(
         [
             "Remove bedrock-init.toml after successful initialization",

@@ -96,6 +96,10 @@ def test_settings_reject_invalid_environment_values(monkeypatch, environment_nam
 def test_identity_rejects_invalid_identifiers():
     with pytest.raises(ValueError, match="app_id"):
         ApplicationIdentity(
-            name="Example", app_id="Bad_ID", description="Example",
-            package="example", distribution="example-dist", executable="example",
+            name="Example",
+            app_id="Bad_ID",
+            description="Example",
+            package="example",
+            distribution="example-dist",
+            executable="example",
         )

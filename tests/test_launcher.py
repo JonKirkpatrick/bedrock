@@ -15,8 +15,12 @@ def test_local_server_starts_serves_health_and_stops():
     server = LocalServer(
         Settings(
             identity=ApplicationIdentity(
-                name="Lifecycle Test", app_id="lifecycle-test", description="Test",
-                package="lifecycle_test", distribution="lifecycle-test-dist", executable="lifecycle-test",
+                name="Lifecycle Test",
+                app_id="lifecycle-test",
+                description="Test",
+                package="lifecycle_test",
+                distribution="lifecycle-test-dist",
+                executable="lifecycle-test",
             ),
             startup_timeout_seconds=3,
             shutdown_timeout_seconds=3,
@@ -101,9 +105,7 @@ def test_startup_timeout_requests_shutdown_and_releases_socket(monkeypatch):
                 time.sleep(0.005)
 
     monkeypatch.setattr(launcher.uvicorn, "Server", WaitingServer)
-    server = LocalServer(
-        Settings(startup_timeout_seconds=0.1, shutdown_timeout_seconds=1)
-    )
+    server = LocalServer(Settings(startup_timeout_seconds=0.1, shutdown_timeout_seconds=1))
 
     with pytest.raises(TimeoutError, match="did not become ready"):
         server.start()
@@ -126,9 +128,7 @@ def test_shutdown_timeout_is_reported(monkeypatch):
 
     monkeypatch.setattr(launcher.uvicorn, "Server", UnresponsiveServer)
     monkeypatch.setattr(LocalServer, "_health_check", lambda self, url: True)
-    server = LocalServer(
-        Settings(startup_timeout_seconds=1, shutdown_timeout_seconds=0.05)
-    )
+    server = LocalServer(Settings(startup_timeout_seconds=1, shutdown_timeout_seconds=0.05))
 
     server.start()
     with pytest.raises(TimeoutError, match="did not stop"):
@@ -233,7 +233,6 @@ def test_main_preserves_original_exception_if_cleanup_fails(monkeypatch, tmp_pat
         launcher.main([])
 
 
-
 def test_backend_monitor_logs_window_destruction_failure(caplog):
     class DeadThread:
         @staticmethod
@@ -311,7 +310,6 @@ def test_main_stops_backend_after_normal_gui_exit(monkeypatch, tmp_path):
     assert observed["args"][1] is Server.instance
 
 
-
 def test_main_show_paths_prints_resolved_directories(monkeypatch, tmp_path, capsys):
     class Paths:
         config = tmp_path / "config"
@@ -325,10 +323,16 @@ def test_main_show_paths_prints_resolved_directories(monkeypatch, tmp_path, caps
     monkeypatch.setattr(
         launcher.Settings,
         "from_environment",
-        lambda: Settings(identity=ApplicationIdentity(
-            name="Path Test", app_id="path-test", description="Test",
-            package="path_test", distribution="path-test-dist", executable="path-test",
-        )),
+        lambda: Settings(
+            identity=ApplicationIdentity(
+                name="Path Test",
+                app_id="path-test",
+                description="Test",
+                package="path_test",
+                distribution="path-test-dist",
+                executable="path-test",
+            )
+        ),
     )
     monkeypatch.setattr(launcher.AppPaths, "for_app", lambda *args: Paths())
 

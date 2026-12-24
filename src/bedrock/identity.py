@@ -22,7 +22,12 @@ class ApplicationIdentity:
 
     def __post_init__(self) -> None:
         for field_name in (
-            "name", "app_id", "description", "package", "distribution", "executable"
+            "name",
+            "app_id",
+            "description",
+            "package",
+            "distribution",
+            "executable",
         ):
             value = getattr(self, field_name)
             if not isinstance(value, str) or not value.strip():

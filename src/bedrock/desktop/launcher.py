@@ -254,7 +254,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         if window is None:
             raise RuntimeError("Could not create the desktop window")
-        
+
         monitor_stop = threading.Event()
 
         def on_window_closed(*_args: object) -> None:
