@@ -1,6 +1,6 @@
 # Packaging Plan and Requirements
 
-> **Status:** Stages 0–3 complete; Stage 4 native packaging backend evaluation next; no packaging backend selected
+> **Status:** Stages 0–4 complete; PyInstaller selected for native freeze proofs; backend not yet integrated
 > **Last updated:** 2026-12-24  
 > **Scope:** Native application distribution for applications created from the Bedrock template
 
@@ -395,7 +395,7 @@ Stage 2 adds rename-safe package-data configuration, an isolated sdist-and-wheel
 
 Stage 3 automation builds and installs the wheel into a fresh external virtual environment, verifies the installed console entry point, exercises the installed backend and frontend from an unrelated working directory, and confirms all writable paths remain under isolated user locations.
 
-**Manual installed-wheel validation completed 2026-12-24:** The project owner repeated the clean-install smoke test on Linux and macOS. On both platforms, the wheel was installed into an external virtual environment and exercised from outside the checkout; the installed executable, backend health endpoint, frontend and static assets, per-user writable directories, and clean backend shutdown all behaved as expected. On macOS, the installed `bedrock` executable was also launched as a native desktop application and opened its PyWebView window. The Linux installed-wheel native-window launch is not recorded as verified by this test. Stage 3's installed Python distribution and resource/runtime exit criteria are met; native bundle creation remains the work of later stages.
+**Manual installed-wheel validation completed 2026-12-24:** The project owner repeated the clean-install smoke test on Linux and macOS. On both platforms, the wheel was installed into an external virtual environment and exercised from outside the checkout; the installed executable, backend health endpoint, frontend and static assets, per-user writable directories, clean shutdown, immediate relaunch, and native PyWebView window all behaved as expected. The Linux host already had the documented GTK/WebKitGTK system prerequisites; the clean virtual environment additionally required `pywebview[gtk]` before the native launch succeeded. macOS used its host Cocoa/WebKit support. Stage 3's installed Python distribution and resource/runtime exit criteria are met; native bundle creation remains the work of later stages.
 
 ### Stage 4 — Evaluate and select the native packaging backend
 
@@ -413,6 +413,39 @@ Stage 3 automation builds and installs the wheel into a fresh external virtual e
 - Any platform-specific backend differences are explicit.
 
 **Risk control:** Keep tool evaluation time-boxed. Avoid introducing a generic plugin/extension framework or maintaining multiple production backends without a demonstrated need.
+
+#### Stage 4 evaluation and decision
+
+| Criterion | PyInstaller | Briefcase |
+|---|---|---|
+| Controlled Python runtime and Python dependencies | Bundles the active Python interpreter and discovered dependencies. Builds must run natively on each target OS. | Creates platform applications and install environments, with substantial native-platform workflow support. |
+| Package-owned resources | Supports explicit data collection and `collect_data_files`; the current Bedrock package resource layout can be collected without source-root assumptions. | Copies configured sources/resources into generated app templates. Configuration is more extensive and must identify the application and platform layouts. |
+| PyWebView support evidence | PyWebView's freezing guide recommends PyInstaller for Windows/Linux. PyWebView supplies a PyInstaller hook, and the observed Linux build executed PyInstaller's PyWebView, GTK/GI, Uvicorn, and Pydantic hooks. | Generic Python packaging is supported, but no equivalent Bedrock/PyWebView-specific freeze path or direct WebKit2 AppImage support is established. |
+| macOS output | Supports windowed `.app` bundles, bundle identifiers, architectures, icons, code signing, and entitlements. It does not create a DMG by itself. PyWebView's own guide recommends py2app for macOS, so the `.app` path requires Stage 5 proof. | Produces `.app` bundles and can package DMG/ZIP/PKG artifacts with signing and notarization workflow. This is its strongest fit for Bedrock. |
+| Linux output | Produces a one-directory or one-file native bundle. It does not create an AppImage, `.deb`, or desktop integration by itself. System GTK/WebKitGTK libraries remain host prerequisites unless explicitly collected and proven portable. | AppImage support is best-effort and explicitly unsupported for WebKit2, a direct blocker for Bedrock's PyWebView GTK backend. Flatpak and native system packages are viable candidates but introduce sandbox/runtime or per-distribution target matrices. |
+| Derived-application fit | A small generated entry script/spec can read the established identity and Python package coordinates. Package-name-independent resource collection is possible. | Requires additional `tool.briefcase` configuration, including bundle metadata, app keys, sources, and platform sections. A normal Briefcase app also expects a module entry convention not currently established by Bedrock. |
+| Distribution finishing | Focused on freezing; signing/notarization and installer/container formats require additional commands or tooling. | Stronger integrated package/signing workflow, especially for macOS and Linux system packages. |
+
+**Decision:** Select **PyInstaller one-directory mode** as Bedrock's native freeze backend for Stages 5 and 6. One-directory mode is preferred over one-file mode because it avoids boot-time extraction, is easier to inspect and diagnose, and avoids leaving temporary extraction directories after crashes or forced termination. Stage 5 will prove the macOS `.app` path, and Stage 6 will independently prove a Linux one-directory artifact and document the exact GTK/WebKitGTK host prerequisite boundary. A zipped one-directory Linux artifact is an acceptable first distribution candidate; a portable format such as AppImage is not assumed.
+
+PyInstaller is not selected because documentation alone proves the full application. It is selected because it is the smallest fit for Bedrock's proven wheel/resource model and received direct Linux spike evidence: PyInstaller 6.22.3 froze the Bedrock launcher, ran the frozen `--show-paths` command outside the checkout, resolved isolated `AppPaths`, and included the packaged identity plus all frontend assets. The spike did not launch a native PyWebView window and therefore does not establish GTK/WebKitGTK runtime portability or macOS compatibility. It also revealed that recursive resource collection could include generated `__pycache__` bytecode when present; setuptools package-data exclusions now prevent `.pyc` and `.pyo` files from entering future distributions.
+
+Briefcase is not selected as the primary application builder. Its direct AppImage backend is incompatible with WebKit2 and is strongly discouraged for GUI apps. Its macOS workflow is attractive, and Flatpak/system packages may be viable later, but adopting them now would add a parallel application model and configuration surface before Bedrock has proven the simpler frozen runtime. Briefcase's external-application packaging mode remains an optional follow-on candidate if PyInstaller artifacts later need DMG/signing or Linux system-package wrapping; that is not part of the Stage 5/6 core backend.
+
+Stage 4 sources:
+
+- [PyInstaller operating model](https://pyinstaller.org/en/stable/operating-mode.html)
+- [PyInstaller data and binary collection](https://pyinstaller.org/en/stable/spec-files.html)
+- [PyInstaller runtime resource paths](https://pyinstaller.org/en/stable/runtime-information.html)
+- [PyInstaller build and platform options](https://pyinstaller.org/en/stable/usage.html)
+- [PyWebView freezing guidance](https://pywebview.flowrl.com/guide/freezing.html)
+- [PyWebView platform installation requirements](https://pywebview.flowrl.com/guide/installation.html)
+- [Briefcase project configuration](https://briefcase.beeware.org/en/stable/reference/configuration/)
+- [Briefcase macOS formats](https://briefcase.beeware.org/en/stable/reference/platforms/macOS/)
+- [Briefcase AppImage limitations](https://briefcase.beeware.org/en/stable/reference/platforms/linux/appimage/)
+- [Briefcase Flatpak](https://briefcase.beeware.org/en/stable/reference/platforms/linux/flatpak/)
+- [Briefcase Linux system packages](https://briefcase.beeware.org/en/stable/reference/platforms/linux/system/)
+- [Briefcase external application packaging](https://briefcase.beeware.org/en/stable/how-to/building/external-apps/)
 
 ### Stage 5 — Prove native packaging on macOS
 

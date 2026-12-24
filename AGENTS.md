@@ -73,7 +73,7 @@ When changing initializer behaviour, preserve rollback guarantees and test both 
 
 ## Packaging direction
 
-Python source and wheel distribution packaging is implemented and validated. Native packaging is not implemented, and no native packaging backend or final artifact format has been selected.
+Python source and wheel distribution packaging is implemented and validated. PyInstaller one-directory mode is selected as the native freeze backend, but native packaging is not implemented yet. No final platform artifact format has been selected.
 
 The intended outcome is a reusable packaging workflow inherited by every repository created from Bedrock:
 
