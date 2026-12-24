@@ -513,13 +513,6 @@ Execute these stages in order. Each stage should be a small, reviewable change w
 
 
 
-1. **Confirm the packaging contract.** Keep the developer workflow, metadata conventions, resource layout, dependency expectations, and initial platform deliverables aligned with the requirements above.
-2. **Evaluate candidate tools.** Compare the leading approaches against the contract, with particular attention to PyWebView and native dependencies.
-3. **Build a minimal proof of concept.** Package the existing Bedrock example on macOS and Linux and validate the installed artifacts.
-4. **Make the process reusable.** Incorporate packaging scripts, configuration conventions, and documentation into the template itself.
-5. **Test a derived application.** Confirm that a second application can use the same workflow without changing generic packaging infrastructure.
-6. **Harden and document distribution.** Improve clean builds, diagnostics, release outputs, and platform-specific guidance based on observed requirements.
-
 ## 13. Definition of success
 
 The packaging work is successful when a developer can create an application from the Bedrock template, implement its functionality, configure its application-specific metadata and resources, and produce a functioning distributable for a supported platform using the documented packaging workflow.
