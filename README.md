@@ -69,6 +69,22 @@ python -m pip install -e ".[dev]" "pywebview[gtk]"
 
 For other Linux distributions, PyWebView's GTK/WebKitGTK system dependencies vary; consult the [PyWebView installation guide](https://pywebview.flowrl.com/guide/installation.html).
 
+## GitHub Codespaces
+
+The repository includes a Dev Container configuration for a reproducible Linux development environment in GitHub Codespaces.
+
+To use it, open the repository on GitHub, choose **Code → Codespaces → Create codespace on main**, and wait for the environment setup to finish. The configuration installs Python 3.14, the GTK/WebKitGTK development dependencies, creates a repository-local `.venv`, and installs Bedrock with its development dependencies and PyWebView's GTK extra.
+
+The Codespace is intended for editing, automated tests, initializer testing in disposable projects, and Linux packaging investigation. Run the automated suite from the repository root:
+
+~~~bash
+.venv/bin/python -m pytest -v
+~~~
+
+A Codespace is a Linux cloud environment. It does not provide a macOS build environment, and a configured GTK backend does not by itself validate native window behaviour in a visible desktop session. Continue to use local Linux and macOS machines for the native desktop smoke tests described in [docs/desktop-smoke-test.md](docs/desktop-smoke-test.md).
+
+Codespaces consumes GitHub compute and storage allowances. Stop the Codespace when finished, and delete it when it is no longer needed.
+
 ## Run the backend in a browser
 
 From the repository root:
