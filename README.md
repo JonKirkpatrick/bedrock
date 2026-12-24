@@ -112,7 +112,7 @@ To inspect the per-user directories resolved for the current environment without
 bedrock --show-paths
 ~~~
 
-The command prints the configuration, data, cache, and log directories, along with the expected `application.log` file path. Application name and identifier come from the packaged identity resource at `src/bedrock/resources/identity.toml`.
+The command prints the configuration, data, cache, and log directories, along with the expected `application.log` file path. Application name and identifier come from the packaged identity resource at `src/<package>/resources/identity.toml`.
 
 While the window is open, a monitor watches for unexpected backend-thread termination and requests that the window close if the backend exits. Closing the window signals the monitor to stop, after which the launcher shuts down the backend. Shutdown is bounded and failures are reported rather than silently treated as successful cleanup.
 

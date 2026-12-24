@@ -5,6 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 from textwrap import dedent
+from zipfile import ZipFile
 
 from fastapi.testclient import TestClient
 
@@ -104,3 +105,75 @@ def test_application_resources_work_without_repository_layout(tmp_path, monkeypa
     assert output["identity"] == "bedrock-example"
     assert output["health"] == {"status": "ok", "application": "bedrock-example"}
     assert "Your desktop application starts here." in output["frontend"]
+
+
+def test_zip_backed_app_owns_frontend_resources_for_lifespan(tmp_path):
+    repository = Path(__file__).resolve().parents[1]
+    package_root = repository / "src" / "bedrock"
+    archive_path = tmp_path / "application.zip"
+    temporary_root = tmp_path / "temporary"
+    temporary_root.mkdir()
+
+    with ZipFile(archive_path, "w") as archive:
+        for path in package_root.rglob("*"):
+            if path.is_file() and "__pycache__" not in path.parts:
+                archive.write(path, Path("bedrock") / path.relative_to(package_root))
+
+    environment = os.environ.copy()
+    environment["PYTHONPATH"] = os.pathsep.join(
+        [str(archive_path), environment.get("PYTHONPATH", "")]
+    )
+    environment["TMPDIR"] = str(temporary_root)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            dedent(
+                """\
+                import json
+                from pathlib import Path
+                from fastapi.testclient import TestClient
+                from bedrock.backend.app import app, create_app
+
+                temporary_root = Path(__import__('os').environ['TMPDIR'])
+                module_import_path = __import__('bedrock.backend.app', fromlist=['app']).__file__
+                unused_app = create_app()
+                after_construction = [path.name for path in temporary_root.iterdir()]
+
+                with TestClient(app) as client:
+                    materialized = [path for path in temporary_root.iterdir()]
+                    if len(materialized) != 1:
+                        raise AssertionError(f'unexpected materialized resources: {materialized}')
+                    materialized_path = materialized[0]
+                    index = client.get('/')
+                    asset = client.get('/assets/app.js')
+                    available_while_serving = materialized_path.is_dir()
+
+                print(json.dumps({
+                    'module_import_path': module_import_path,
+                    'after_construction': after_construction,
+                    'index': index.text,
+                    'asset': asset.text,
+                    'available_while_serving': available_while_serving,
+                    'after_shutdown': [path.name for path in temporary_root.iterdir()],
+                    'unused_app_type': type(unused_app).__name__,
+                }))
+                """
+            ),
+        ],
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        check=False,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)
+    assert ".zip/" in output["module_import_path"]
+    assert output["after_construction"] == []
+    assert "Your desktop application starts here." in output["index"]
+    assert "getIdentity" in output["asset"]
+    assert output["available_while_serving"] is True
+    assert output["after_shutdown"] == []
+    assert output["unused_app_type"] == "FastAPI"

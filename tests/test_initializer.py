@@ -165,6 +165,51 @@ def test_build_changes_only_rewrites_structural_python_and_packaging_identity(tm
     )
 
 
+def test_initialize_preserves_unrelated_console_scripts(tmp_path):
+    make_project(tmp_path)
+    pyproject_path = tmp_path / "pyproject.toml"
+    pyproject = pyproject_path.read_text(encoding="utf-8")
+    pyproject_path.write_text(
+        pyproject.replace(
+            "[project.scripts]\n",
+            '[project.scripts]\nforma-admin = "forma.admin:main"\n',
+            1,
+        ),
+        encoding="utf-8",
+    )
+
+    initialize(tmp_path, config())
+
+    initialized_pyproject = (tmp_path / "pyproject.toml").read_text(encoding="utf-8")
+    scripts = tomllib.loads(initialized_pyproject)["project"]["scripts"]
+    assert scripts == {
+        "forma-tool": "forma.desktop.launcher:main",
+        "forma-admin": "forma.admin:main",
+    }
+    assert 'forma-admin = "forma.admin:main"' in initialized_pyproject
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_initialize_rejects_missing_or_modified_bedrock_launcher_entry(tmp_path, missing):
+    make_project(tmp_path)
+    pyproject_path = tmp_path / "pyproject.toml"
+    pyproject = pyproject_path.read_text(encoding="utf-8")
+    if missing:
+        pyproject = pyproject.replace(
+            f'{TEMPLATE_PACKAGE} = "{TEMPLATE_PACKAGE}.desktop.launcher:main"\n',
+            "",
+        )
+    else:
+        pyproject = pyproject.replace(
+            f"{TEMPLATE_PACKAGE}.desktop.launcher:main",
+            f"{TEMPLATE_PACKAGE}.desktop.other:main",
+        )
+    pyproject_path.write_text(pyproject, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Bedrock console entry point"):
+        initialize(tmp_path, config())
+
+
 def test_dry_run_does_not_modify_project(tmp_path):
     make_project(tmp_path)
     before = (tmp_path / "src" / TEMPLATE_PACKAGE / "config.py").read_text()

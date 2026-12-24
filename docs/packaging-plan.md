@@ -1,6 +1,6 @@
 # Packaging Plan and Requirements
 
-> **Status:** Planning and tool evaluation; no packaging backend selected  
+> **Status:** Stage 1 runtime-resource boundary implemented and under validation; no packaging backend selected
 > **Last updated:** 2026-12-24  
 > **Scope:** Native application distribution for applications created from the Bedrock template
 
@@ -339,7 +339,7 @@ Execute these stages in order. Each stage should be a small, reviewable change w
 
 **Risk control:** Keep this change limited to resource location and initializer integration. Do not add a bundler, native dependencies, or packaging command yet. If the resource API proves incompatible with a candidate bundler, record the evidence and adjust the abstraction before proceeding.
 
-Stage 1 establishes `src/<package>/resources/` as the package-owned resource root. Runtime identity and frontend assets use the same `importlib.resources`-based interface, `.bedrock/metadata.toml` remains template provenance rather than a runtime resource, and writable locations remain under `AppPaths`. This resource boundary is implemented and covered by isolated-layout, frontend-serving, zip-style traversable, initializer, and rollback tests. Explicit wheel package-data inclusion and built-artifact inspection remain Stage 2.
+Stage 1 establishes `src/<package>/resources/` as the package-owned resource root. Runtime identity and frontend assets use the same `importlib.resources`-based interface, `.bedrock/metadata.toml` remains template provenance rather than a runtime resource, and writable locations remain under `AppPaths`. The resource boundary is implemented and under validation; Python distribution work and built-artifact inspection remain Stage 2.
 
 ### Stage 2 — Make the Python distribution complete
 
