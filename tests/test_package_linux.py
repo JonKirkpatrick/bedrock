@@ -2,6 +2,7 @@ import json
 import shutil
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from zipfile import ZipFile
 
 import pytest
@@ -171,12 +172,33 @@ def test_creates_versioned_archive_from_bundle(tmp_path):
         assert f"{config.executable}/marker.txt" in archive.namelist()
 
 
-def test_prerequisites_pass_on_supported_linux_host():
-    if sys.platform != "linux":
-        pytest.skip("Linux prerequisite integration is host-specific")
+def test_prerequisite_check_reports_available_native_dependencies(monkeypatch):
+    required_versions = []
+    fake_repository = SimpleNamespace(
+        Gtk=SimpleNamespace(
+            get_major_version=lambda: 3,
+            get_minor_version=lambda: 24,
+        ),
+        WebKit2=SimpleNamespace(
+            get_major_version=lambda: 2,
+            get_minor_version=lambda: 52,
+        ),
+    )
+    fake_gi = SimpleNamespace(
+        __version__="3.50.0",
+        require_version=lambda name, version: required_versions.append((name, version)),
+        repository=fake_repository,
+    )
+    monkeypatch.setattr("scripts.package_linux.sys.platform", "linux")
+    monkeypatch.setattr("scripts.package_linux.find_spec", lambda name: object())
+    monkeypatch.setitem(sys.modules, "gi", fake_gi)
+    monkeypatch.setitem(sys.modules, "gi.repository", fake_repository)
 
     prerequisites = check_linux_prerequisites()
 
-    assert prerequisites["pygobject"]
-    assert prerequisites["gtk"].startswith("3.")
-    assert prerequisites["webkit2"].startswith("2.")
+    assert required_versions == [("Gtk", "3.0"), ("WebKit2", "4.1")]
+    assert prerequisites == {
+        "pygobject": "3.50.0",
+        "gtk": "3.24",
+        "webkit2": "2.52",
+    }
