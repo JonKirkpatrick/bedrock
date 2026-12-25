@@ -522,6 +522,8 @@ The first unrestricted GTK hook collection produced a 396 MB bundle and 196 MB Z
 
 Stage 7 adds `python scripts/package.py` as the ordinary developer-facing command. It selects the current operating system, supports dry-run plan inspection, forwards macOS icon configuration and Linux archive creation only to the relevant backend, and reads the same established identity and project metadata as the platform implementations. The common command was executed end-to-end on Linux and produced the verified one-directory artifact and versioned ZIP. A disposable initialized project can invoke the command without editing generic packaging code and produces a plan for its renamed package and executable.
 
+**Stage 7 validation completed 2026-12-25:** The full automated suite, lint, and formatting checks pass in CI-compatible conditions. Linux prerequisite checks are validated deterministically without requiring PyGObject, GTK, or WebKitGTK in the ordinary GitHub Actions test environment; real packaging still fails clearly and immediately when those native build prerequisites are absent. Stage 8 is intentionally deferred to a separate repository and derived application.
+
 ### Stage 8 — Validate the template against a second derived application
 
 **Purpose:** Demonstrate that packaging is genuinely inherited rather than hard-coded for the Bedrock starter app.
