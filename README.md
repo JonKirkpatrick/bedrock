@@ -243,6 +243,9 @@ intentionally deferred.
 After building, run the complete checklist in [docs/desktop-smoke-test.md](docs/desktop-smoke-test.md)
 against the copied `.app` bundle from Finder and from a location unrelated to the checkout.
 Confirm that no development virtual environment or checkout is available during the test.
+The macOS proof artifact has been manually validated on Apple hardware from outside the
+checkout, including native launch, frontend/backend behaviour, per-user paths, logs, and
+normal shutdown. Explicit signing, notarization, and DMG packaging remain deferred.
 
 ## Customizing the template
 

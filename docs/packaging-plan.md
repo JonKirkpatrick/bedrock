@@ -1,7 +1,7 @@
 # Packaging Plan and Requirements
 
-> **Status:** Stages 0–4 complete; Stage 5 macOS proof tooling implemented; native `.app` validation pending
-> **Last updated:** 2026-12-24  
+> **Status:** Stages 0–5 complete; Stage 6 Linux native packaging proof next
+> **Last updated:** 2026-12-25
 > **Scope:** Native application distribution for applications created from the Bedrock template
 
 ## 1. Purpose
@@ -178,7 +178,7 @@ Signing, notarization, automatic updates, and polished installer experiences are
 
 **PyInstaller one-directory mode is selected** as the native freeze backend for the macOS and Linux proof-of-concept stages. The Stage 4 evaluation and decision below records the comparison with Briefcase, the supporting Linux spike evidence, and the remaining platform-specific risks.
 
-The selection is a decision about the next implementation stages, not a claim that native GUI packaging has already been proven. Stage 5 must validate the macOS application bundle, and Stage 6 must independently validate the Linux artifact and its GTK/WebKitGTK prerequisite boundary.
+The selection is a decision about the native proof stages, not a claim that every platform has already been proven. Stage 5 validated the macOS application bundle, and Stage 6 must independently validate the Linux artifact and its GTK/WebKitGTK prerequisite boundary.
 
 The evaluation considered the developer experience and runtime requirements above, rather than the ease of packaging the current example alone. The criteria were:
 
@@ -466,7 +466,7 @@ Stage 4 sources:
 
 Stage 5 implementation adds a small macOS-only PyInstaller build script driven by the established package identity and project version. It generates a one-directory windowed `.app` specification with identity, bundle identifier, description, version, optional `.icns`, and package-owned resources, then writes to `dist/macos/`. Build preparation can be dry-run and tested on any platform; the actual `.app` can only be built and validated on macOS. PyInstaller performs local ad-hoc signing as applicable, while explicit signing, notarization, and DMG creation remain deferred.
 
-The automated suite does not establish a successful macOS bundle. Stage 5 remains under validation until the project owner builds the `.app` on Apple hardware and completes the native smoke checklist from outside the checkout.
+**Manual macOS validation completed 2026-12-25:** The project owner built the PyInstaller `.app` on Apple hardware, copied it outside the repository, and launched it without depending on the checkout or development virtual environment. The native window loaded the frontend, communicated with FastAPI, created the expected per-user application-support, cache, and log locations, wrote `application.log` under the expected `~/Library/Logs/Bedrock Example/` path, and shut down successfully. Explicit signing, notarization, and DMG creation remain deferred.
 
 ### Stage 6 — Prove native packaging on Linux
 
