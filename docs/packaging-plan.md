@@ -1,6 +1,6 @@
 # Packaging Plan and Requirements
 
-> **Status:** Stages 0–6 complete; Stage 7 reusable template packaging workflow next
+> **Status:** Stages 0–7 complete; Stage 8 second-application validation next
 > **Last updated:** 2026-12-25
 > **Scope:** Native application distribution for applications created from the Bedrock template
 
@@ -519,6 +519,8 @@ The first unrestricted GTK hook collection produced a 396 MB bundle and 196 MB Z
 - No manual editing of generic Bedrock packaging internals is required for the standard case.
 
 **Risk control:** Implement only the workflow proven in Stages 5 and 6. Avoid speculative configuration options.
+
+Stage 7 adds `python scripts/package.py` as the ordinary developer-facing command. It selects the current operating system, supports dry-run plan inspection, forwards macOS icon configuration and Linux archive creation only to the relevant backend, and reads the same established identity and project metadata as the platform implementations. The common command was executed end-to-end on Linux and produced the verified one-directory artifact and versioned ZIP. A disposable initialized project can invoke the command without editing generic packaging code and produces a plan for its renamed package and executable.
 
 ### Stage 8 — Validate the template against a second derived application
 

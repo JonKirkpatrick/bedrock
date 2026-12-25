@@ -1,6 +1,6 @@
 # Bedrock Architecture
 
-> **Status:** macOS and Linux PyInstaller proofs complete; reusable packaging workflow next
+> **Status:** macOS and Linux PyInstaller proofs complete; reusable packaging workflow implemented
 > **Last updated:** 2026-12-25
 
 Bedrock is a reusable GitHub project template for cross-platform desktop applications built with Python, FastAPI, PyWebView, and standard web technologies. It provides recurring infrastructure while each application owns its domain logic, interface, API behaviour, and data model.
@@ -124,7 +124,7 @@ Applications that handle sensitive data or expose privileged operating-system op
 
 ## 8. Packaging and platform support
 
-The initial targets are macOS and Linux. Native desktop launch has been exercised from development, installed-wheel, and frozen-artifact environments on both platforms. The source and wheel distributions include the runtime code and package-owned resources. PyInstaller one-directory mode is selected for native application proofs. The macOS `.app` and optimized Linux one-directory artifact have both been manually validated outside the repository. Linux compatibility is currently established only for the explicitly tested Ubuntu 26.04 x86-64/glibc 2.43 environment.
+The initial targets are macOS and Linux. Native desktop launch has been exercised from development, installed-wheel, and frozen-artifact environments on both platforms. The source and wheel distributions include the runtime code and package-owned resources. PyInstaller one-directory mode is selected for native application packaging, and `python scripts/package.py` dispatches the proven platform backends. The macOS `.app` and optimized Linux one-directory artifact have both been manually validated outside the repository. Linux compatibility is currently established only for the explicitly tested Ubuntu 26.04 x86-64/glibc 2.43 environment.
 
 Packaging work should establish repeatable conventions for a native entry point, icons and platform resources, a controlled Python runtime and dependency strategy, installed resource resolution, writable user directories, and an uninstall story that distinguishes application files from user data.
 

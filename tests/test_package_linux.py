@@ -7,6 +7,7 @@ from zipfile import ZipFile
 import pytest
 
 from scripts.initialize import InitConfig, initialize
+from scripts.package_common import load_config, render_entry
 from scripts.package_linux import (
     check_linux_prerequisites,
     create_archive,
@@ -16,7 +17,6 @@ from scripts.package_linux import (
     render_spec,
     verify_bundle,
 )
-from scripts.package_macos import load_config, render_entry
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 

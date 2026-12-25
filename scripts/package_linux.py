@@ -14,14 +14,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 try:
-    from scripts.package_macos import MacPackageConfig, load_config, render_entry
+    from scripts.package_common import PackageConfig, load_config, render_entry
 except ModuleNotFoundError:
-    from package_macos import MacPackageConfig, load_config, render_entry
+    from package_common import PackageConfig, load_config, render_entry
 
 
 @dataclass(frozen=True, slots=True)
 class LinuxBuildPlan:
-    config: MacPackageConfig
+    config: PackageConfig
     entry_path: Path
     spec_path: Path
     dist_path: Path
@@ -31,7 +31,7 @@ class LinuxBuildPlan:
     command: tuple[str, ...]
 
 
-def linux_build_plan(config: MacPackageConfig) -> LinuxBuildPlan:
+def linux_build_plan(config: PackageConfig) -> LinuxBuildPlan:
     """Construct deterministic Linux paths and the PyInstaller command."""
     build_root = config.root / "build" / "pyinstaller-linux"
     dist_path = config.root / "dist" / "linux"
@@ -89,7 +89,7 @@ def check_linux_prerequisites() -> dict[str, str]:
     }
 
 
-def render_spec(config: MacPackageConfig, entry_path: Path) -> str:
+def render_spec(config: PackageConfig, entry_path: Path) -> str:
     """Render the one-directory Linux PyInstaller specification."""
     return f"""# Generated for the Bedrock Stage 6 Linux proof.
 from PyInstaller.utils.hooks import collect_all

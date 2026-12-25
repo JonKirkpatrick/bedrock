@@ -207,49 +207,67 @@ cd /path/outside/the/checkout
 On Linux, install `pywebview[gtk]` and the documented GTK/WebKitGTK system prerequisites in
 that environment before native launch.
 
-## Build the macOS proof of concept
+## Package the native application
 
 PyInstaller is the selected native freeze backend. Install its build-time optional dependency
-on macOS:
+along with the platform-specific native prerequisites:
 
 ~~~bash
 python -m pip install -e ".[packaging]"
 ~~~
 
-Inspect and validate the macOS build plan on any platform with:
+The common workflow selects macOS or Linux from the current operating system:
 
 ~~~bash
-python scripts/package_macos.py --dry-run
+python scripts/package.py
 ~~~
 
-On macOS, run the actual proof build:
+Inspect and validate the current platform's build plan without creating an artifact:
 
 ~~~bash
-python scripts/package_macos.py
+python scripts/package.py --dry-run
 ~~~
 
-Optionally provide an application-specific macOS icon:
+Select the other platform explicitly for cross-platform plan inspection:
 
 ~~~bash
-python scripts/package_macos.py --icon path/to/application.icns
+python scripts/package.py --platform macos --dry-run
+python scripts/package.py --platform linux --dry-run
 ~~~
 
-The proof uses PyInstaller one-directory mode and writes the bundle to
-`dist/macos/<application name>.app`. It uses the established application name, stable
-identifier, version, description, package, and console entry point. The build is local and
-ad-hoc signed by PyInstaller; signing and notarization for external distribution are
-intentionally deferred.
+An actual build must run on its target operating system. Outputs are predictable:
 
-After building, run the complete checklist in [docs/desktop-smoke-test.md](docs/desktop-smoke-test.md)
-against the copied `.app` bundle from Finder and from a location unrelated to the checkout.
-Confirm that no development virtual environment or checkout is available during the test.
-The macOS proof artifact has been manually validated on Apple hardware from outside the
-checkout, including native launch, frontend/backend behaviour, per-user paths, logs, and
-normal shutdown. Explicit signing, notarization, and DMG packaging remain deferred.
+- macOS: `dist/macos/<application name>.app`
+- Linux: `dist/linux/<executable>/`
 
-## Build the Linux proof of concept
+On macOS, optionally provide an application-specific `.icns`:
 
-Install the build-time packaging dependency and the PyWebView GTK backend:
+~~~bash
+python scripts/package.py --icon path/to/application.icns
+~~~
+
+On Linux, optionally create a versioned ZIP as well as the one-directory artifact:
+
+~~~bash
+python scripts/package.py --archive
+~~~
+
+The common command reads the established application name, stable identifier, version,
+description, package, and console entry point. Application dependencies continue to come
+from `pyproject.toml`; static assets continue to come from
+`src/<package>/resources/`, so initialized applications do not need to edit generic
+packaging scripts.
+
+### macOS details
+
+The macOS build is local and ad-hoc signed by PyInstaller; signing and notarization for
+external distribution are intentionally deferred. The macOS proof artifact has been
+manually validated on Apple hardware from outside the checkout, including native launch,
+frontend/backend behaviour, per-user paths, logs, and normal shutdown.
+
+### Linux details
+
+Install the PyWebView GTK backend in the build environment:
 
 ~~~bash
 python -m pip install -e ".[packaging]" "pywebview[gtk]"
@@ -259,21 +277,15 @@ The build host must also provide GTK 3 and WebKit2 4.1 through the system packag
 along with the development prerequisites documented above. Inspect the plan on any platform:
 
 ~~~bash
-python scripts/package_linux.py --dry-run
+python scripts/package.py --platform linux --dry-run
 ~~~
 
-On Linux, build the one-directory artifact and its optional versioned ZIP:
+With `--archive`, Linux produces:
 
-~~~bash
-python scripts/package_linux.py --archive
-~~~
+- `dist/linux/<executable>/`
+- `dist/linux/<executable>-<version>-linux-<architecture>.zip`
 
-The output is:
-
-- `dist/linux/bedrock/`
-- `dist/linux/bedrock-<version>-linux-<architecture>.zip`
-
-The build script checks PyGObject, GTK 3, and WebKit2 4.1, verifies packaged identity and
+The common build checks PyGObject, GTK 3, and WebKit2 4.1, verifies packaged identity and
 frontend resources, and runs the frozen `--show-paths` command from an unrelated temporary
 directory. The artifact is not a universal Linux binary: native-library compatibility still
 depends on the target distribution and libc version. WebKit2 and its runtime resources remain
@@ -320,6 +332,11 @@ still needs the native GTK/WebKitGTK runtime packages above.
 The optimized artifact's native window, frontend/backend communication, normal shutdown,
 immediate relaunch, and per-user log/path behavior passed the manual smoke test. The macOS
 `.app` bundle was approximately 39 MB when measured by the project owner.
+
+For either platform, run the complete checklist in
+[docs/desktop-smoke-test.md](docs/desktop-smoke-test.md) after copying the artifact outside
+the checkout. Confirm that no development virtual environment or checkout is available
+during the test.
 
 ## Customizing the template
 

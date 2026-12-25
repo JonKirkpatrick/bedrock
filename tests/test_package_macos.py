@@ -6,12 +6,11 @@ from pathlib import Path
 import pytest
 
 from scripts.initialize import InitConfig, initialize
+from scripts.package_common import load_config, render_entry
 from scripts.package_macos import (
     build_plan,
-    load_config,
     main,
     package,
-    render_entry,
     render_spec,
     verify_app,
 )
