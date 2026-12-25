@@ -338,6 +338,10 @@ For either platform, run the complete checklist in
 the checkout. Confirm that no development virtual environment or checkout is available
 during the test.
 
+## Migration case study
+
+Bedrock's first substantial application migration is documented in the [Resume-Builder case study](docs/migration-case-study/README.md), including the experiment protocol, MAI Code 2 execution record, migration reports, validation evidence, and post-mortem.
+
 ## Customizing the template
 
 1. Edit `bedrock-init.toml` and run the initializer as described above. The input file is removed after successful initialization.
