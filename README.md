@@ -124,7 +124,7 @@ The automated test suite does not launch a native window. After changing the des
 
 Verify native launch, frontend/API communication, normal window-close cleanup, and immediate relaunch. The backend monitor's unit test does not prove that cross-thread window destruction works with every platform GUI backend.
 
-The installed-wheel smoke test has also been completed manually on Linux and macOS from clean virtual environments outside the checkout. The installed console executable, backend, frontend resources, per-user writable paths, and shutdown were verified on both platforms. The native window was additionally launched successfully from the installed executable on macOS; this result does not yet establish installed-wheel GUI launch on Linux.
+The installed-wheel smoke test has also been completed manually on Linux and macOS from clean virtual environments outside the checkout. The installed console executable, backend, frontend resources, per-user writable paths, shutdown, and native PyWebView window were verified on both platforms. Linux required the `pywebview[gtk]` extra in the clean environment in addition to the documented host prerequisites.
 
 ## Identity and configuration
 
@@ -206,6 +206,43 @@ cd /path/outside/the/checkout
 
 On Linux, install `pywebview[gtk]` and the documented GTK/WebKitGTK system prerequisites in
 that environment before native launch.
+
+## Build the macOS proof of concept
+
+PyInstaller is the selected native freeze backend. Install its build-time optional dependency
+on macOS:
+
+~~~bash
+python -m pip install -e ".[packaging]"
+~~~
+
+Inspect and validate the macOS build plan on any platform with:
+
+~~~bash
+python scripts/package_macos.py --dry-run
+~~~
+
+On macOS, run the actual proof build:
+
+~~~bash
+python scripts/package_macos.py
+~~~
+
+Optionally provide an application-specific macOS icon:
+
+~~~bash
+python scripts/package_macos.py --icon path/to/application.icns
+~~~
+
+The proof uses PyInstaller one-directory mode and writes the bundle to
+`dist/macos/<application name>.app`. It uses the established application name, stable
+identifier, version, description, package, and console entry point. The build is local and
+ad-hoc signed by PyInstaller; signing and notarization for external distribution are
+intentionally deferred.
+
+After building, run the complete checklist in [docs/desktop-smoke-test.md](docs/desktop-smoke-test.md)
+against the copied `.app` bundle from Finder and from a location unrelated to the checkout.
+Confirm that no development virtual environment or checkout is available during the test.
 
 ## Customizing the template
 

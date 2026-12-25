@@ -22,6 +22,9 @@ dev = [
     "pytest-cov>=5,<8",
     "ruff>=0.14,<1",
 ]
+packaging = [
+    "pyinstaller>=6.22,<7",
+]
 
 [project.scripts]
 bedrock = "bedrock.desktop.launcher:main"

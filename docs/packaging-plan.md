@@ -1,6 +1,6 @@
 # Packaging Plan and Requirements
 
-> **Status:** Stages 0–4 complete; PyInstaller selected for native freeze proofs; backend not yet integrated
+> **Status:** Stages 0–4 complete; Stage 5 macOS proof tooling implemented; native `.app` validation pending
 > **Last updated:** 2026-12-24  
 > **Scope:** Native application distribution for applications created from the Bedrock template
 
@@ -463,6 +463,10 @@ Stage 4 sources:
 - Relaunch works and no checkout or development virtual environment is required.
 
 **Risk control:** Keep the first artifact local and unsigned if necessary. Defer installer polish and distribution signing until basic runtime behaviour is proven.
+
+Stage 5 implementation adds a small macOS-only PyInstaller build script driven by the established package identity and project version. It generates a one-directory windowed `.app` specification with identity, bundle identifier, description, version, optional `.icns`, and package-owned resources, then writes to `dist/macos/`. Build preparation can be dry-run and tested on any platform; the actual `.app` can only be built and validated on macOS. PyInstaller performs local ad-hoc signing as applicable, while explicit signing, notarization, and DMG creation remain deferred.
+
+The automated suite does not establish a successful macOS bundle. Stage 5 remains under validation until the project owner builds the `.app` on Apple hardware and completes the native smoke checklist from outside the checkout.
 
 ### Stage 6 — Prove native packaging on Linux
 
