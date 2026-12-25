@@ -247,6 +247,76 @@ The macOS proof artifact has been manually validated on Apple hardware from outs
 checkout, including native launch, frontend/backend behaviour, per-user paths, logs, and
 normal shutdown. Explicit signing, notarization, and DMG packaging remain deferred.
 
+## Build the Linux proof of concept
+
+Install the build-time packaging dependency and the PyWebView GTK backend:
+
+~~~bash
+python -m pip install -e ".[packaging]" "pywebview[gtk]"
+~~~
+
+The build host must also provide GTK 3 and WebKit2 4.1 through the system package manager,
+along with the development prerequisites documented above. Inspect the plan on any platform:
+
+~~~bash
+python scripts/package_linux.py --dry-run
+~~~
+
+On Linux, build the one-directory artifact and its optional versioned ZIP:
+
+~~~bash
+python scripts/package_linux.py --archive
+~~~
+
+The output is:
+
+- `dist/linux/bedrock/`
+- `dist/linux/bedrock-<version>-linux-<architecture>.zip`
+
+The build script checks PyGObject, GTK 3, and WebKit2 4.1, verifies packaged identity and
+frontend resources, and runs the frozen `--show-paths` command from an unrelated temporary
+directory. The artifact is not a universal Linux binary: native-library compatibility still
+depends on the target distribution and libc version. WebKit2 and its runtime resources remain
+a host prerequisite and are not treated as bundled merely because the Python freeze succeeds.
+
+The proof has been built and non-GUI validated on Ubuntu 26.04, x86-64, glibc 2.43 with
+PyGObject 3.50.0, GTK 3.24, and WebKit2 2.52. Complete the native smoke checklist separately
+against a copied/extracted artifact on a clean target environment.
+
+The end user does not need a separate Python interpreter or a separate `pywebview[gtk]`
+installation for the frozen application. PyInstaller collects the Python interpreter,
+PyWebView, PyGObject, GTK bindings, and package-owned resources into the one-directory
+bundle. However, Linux WebKitGTK is not bundled: the target host must provide GTK 3,
+WebKit2 4.1, their introspection typelibs, and their transitive runtime libraries.
+
+On Ubuntu 26.04, the relevant runtime packages are:
+
+~~~bash
+sudo apt install \
+  libgtk-3-0t64 \
+  gir1.2-gtk-3.0 \
+  libwebkit2gtk-4.1-0 \
+  gir1.2-webkit2-4.1
+~~~
+
+Package names differ across Ubuntu releases and other distributions. The package manager
+normally installs WebKitGTK's GStreamer, rendering, sandbox, font, and networking
+dependencies. A build machine must additionally have `pywebview[gtk]` and the development
+prerequisites listed above, but these requirements are split from the target-machine
+runtime prerequisites.
+
+PyInstaller's GTK hook normally collects every icon theme and GTK theme installed on the
+build host. That made the first proof unexpectedly large. Bedrock limits the Linux proof to
+the standard Adwaita icon/theme resources, reducing the current build from approximately
+396 MB uncompressed / 196 MB zipped to approximately 133 MB / 52 MB. Further size
+optimization must be validated against a clean target because GUI resource omissions can
+cause runtime failures.
+
+The build is tied to the Linux/glibc generation on which it was produced. Test it on the
+same or a newer compatible Linux baseline, not as a universal binary for older
+distributions. A clean environment with no Bedrock checkout or Python virtual environment
+still needs the native GTK/WebKitGTK runtime packages above.
+
 ## Customizing the template
 
 1. Edit `bedrock-init.toml` and run the initializer as described above. The input file is removed after successful initialization.

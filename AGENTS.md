@@ -73,7 +73,7 @@ When changing initializer behaviour, preserve rollback guarantees and test both 
 
 ## Packaging direction
 
-Python source and wheel distribution packaging is implemented and validated. PyInstaller one-directory mode is selected as the native freeze backend. Its macOS `.app` artifact has been manually validated, but Linux native packaging remains outstanding and no final cross-platform artifact format has been selected.
+Python source and wheel distribution packaging is implemented and validated. PyInstaller one-directory mode is selected as the native freeze backend. Its macOS `.app` artifact has been manually validated. A Linux one-directory proof and ZIP build exist, but native-window validation and Linux compatibility boundaries remain incomplete. No final cross-platform artifact format has been selected.
 
 The intended outcome is a reusable packaging workflow inherited by every repository created from Bedrock:
 

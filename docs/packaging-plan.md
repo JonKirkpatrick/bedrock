@@ -1,6 +1,6 @@
 # Packaging Plan and Requirements
 
-> **Status:** Stages 0–5 complete; Stage 6 Linux native packaging proof next
+> **Status:** Stages 0–5 complete; Stage 6 Linux proof built and awaiting native smoke validation
 > **Last updated:** 2026-12-25
 > **Scope:** Native application distribution for applications created from the Bedrock template
 
@@ -485,6 +485,12 @@ Stage 5 implementation adds a small macOS-only PyInstaller build script driven b
 - No claim of universal Linux compatibility is made without broader evidence.
 
 **Risk control:** Treat Linux portability as a separate engineering problem. Do not hide missing GTK/WebKitGTK prerequisites behind build-machine state.
+
+Stage 6 adds a Linux-only PyInstaller one-directory build script driven by the established identity and project version. It validates PyGObject, GTK 3, and WebKit2 4.1 before building; verifies identity/frontend resources and the frozen `--show-paths` command; and optionally creates a versioned ZIP. The build plan is testable on other platforms, but the artifact can only be built on Linux.
+
+**Build evidence recorded 2026-12-25:** The proof built successfully on Ubuntu 26.04, x86-64, glibc 2.43, Python 3.14.4, PyGObject 3.50.0, GTK 3.24, and WebKit2 2.52 using PyInstaller 6.22.3. The frozen command ran outside the checkout and resolved isolated `AppPaths`; the bundle and ZIP contained identity and all frontend resources. Bundle inspection found Python, PyWebView, PyGObject, GTK, GObject/GIO, and GI-related libraries, but no WebKit2 library. The target host therefore still needs WebKit2 4.1, compatible GTK 3/WebKit typelibs, and their transitive runtime libraries; `pywebview[gtk]` is a build-environment requirement rather than a separate end-user Python installation. This evidence covers one Linux/glibc generation and does not establish universal distribution compatibility.
+
+The first unrestricted GTK hook collection produced a 396 MB bundle and 196 MB ZIP, with approximately 236 MB of system icon themes and 44 MB of GTK themes. The Linux spec now limits GI hook collection to the standard Adwaita icon and GTK theme. The rebuilt proof is approximately 133 MB uncompressed and 52 MB zipped while retaining the verified frozen command and package resources. Any further optimization remains subject to clean-target native smoke testing. Native window, frontend/backend, clean-shutdown, and relaunch validation of the optimized frozen artifact remains a manual Stage 6 gate.
 
 ### Stage 7 — Turn the proven process into a reusable template workflow
 
