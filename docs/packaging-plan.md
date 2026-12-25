@@ -1,6 +1,6 @@
 # Packaging Plan and Requirements
 
-> **Status:** Stages 0–5 complete; Stage 6 Linux proof built and awaiting native smoke validation
+> **Status:** Stages 0–6 complete; Stage 7 reusable template packaging workflow next
 > **Last updated:** 2026-12-25
 > **Scope:** Native application distribution for applications created from the Bedrock template
 
@@ -178,7 +178,7 @@ Signing, notarization, automatic updates, and polished installer experiences are
 
 **PyInstaller one-directory mode is selected** as the native freeze backend for the macOS and Linux proof-of-concept stages. The Stage 4 evaluation and decision below records the comparison with Briefcase, the supporting Linux spike evidence, and the remaining platform-specific risks.
 
-The selection is a decision about the native proof stages, not a claim that every platform has already been proven. Stage 5 validated the macOS application bundle, and Stage 6 must independently validate the Linux artifact and its GTK/WebKitGTK prerequisite boundary.
+The selection is a decision about the native proof stages. Stage 5 validated the macOS application bundle, and Stage 6 independently validated the Linux artifact and its GTK/WebKitGTK prerequisite boundary on the explicitly recorded host environment.
 
 The evaluation considered the developer experience and runtime requirements above, rather than the ease of packaging the current example alone. The criteria were:
 
@@ -424,7 +424,7 @@ Stage 3 automation builds and installs the wheel into a fresh external virtual e
 | Derived-application fit | A small generated entry script/spec can read the established identity and Python package coordinates. Package-name-independent resource collection is possible. | Requires additional `tool.briefcase` configuration, including bundle metadata, app keys, sources, and platform sections. A normal Briefcase app also expects a module entry convention not currently established by Bedrock. |
 | Distribution finishing | Focused on freezing; signing/notarization and installer/container formats require additional commands or tooling. | Stronger integrated package/signing workflow, especially for macOS and Linux system packages. |
 
-**Decision:** Select **PyInstaller one-directory mode** as Bedrock's native freeze backend for Stages 5 and 6. One-directory mode is preferred over one-file mode because it avoids boot-time extraction, is easier to inspect and diagnose, and avoids leaving temporary extraction directories after crashes or forced termination. Stage 5 will prove the macOS `.app` path, and Stage 6 will independently prove a Linux one-directory artifact and document the exact GTK/WebKitGTK host prerequisite boundary. A zipped one-directory Linux artifact is an acceptable first distribution candidate; a portable format such as AppImage is not assumed.
+**Decision:** **PyInstaller one-directory mode** was selected as Bedrock's native freeze backend for Stages 5 and 6. One-directory mode is preferred over one-file mode because it avoids boot-time extraction, is easier to inspect and diagnose, and avoids leaving temporary extraction directories after crashes or forced termination. Stage 5 proved the macOS `.app` path, and Stage 6 independently proved a Linux one-directory artifact while documenting the exact GTK/WebKitGTK host prerequisite boundary. A zipped one-directory Linux artifact is the tested first distribution candidate; a portable format such as AppImage is not assumed.
 
 PyInstaller is not selected because documentation alone proves the full application. It is selected because it is the smallest fit for Bedrock's proven wheel/resource model and received direct Linux spike evidence: PyInstaller 6.22.3 froze the Bedrock launcher, ran the frozen `--show-paths` command outside the checkout, resolved isolated `AppPaths`, and included the packaged identity plus all frontend assets. The spike did not launch a native PyWebView window and therefore does not establish GTK/WebKitGTK runtime portability or macOS compatibility. It also revealed that recursive resource collection could include generated `__pycache__` bytecode when present; setuptools package-data exclusions now prevent `.pyc` and `.pyo` files from entering future distributions.
 
@@ -466,7 +466,7 @@ Stage 4 sources:
 
 Stage 5 implementation adds a small macOS-only PyInstaller build script driven by the established package identity and project version. It generates a one-directory windowed `.app` specification with identity, bundle identifier, description, version, optional `.icns`, and package-owned resources, then writes to `dist/macos/`. Build preparation can be dry-run and tested on any platform; the actual `.app` can only be built and validated on macOS. PyInstaller performs local ad-hoc signing as applicable, while explicit signing, notarization, and DMG creation remain deferred.
 
-**Manual macOS validation completed 2026-12-25:** The project owner built the PyInstaller `.app` on Apple hardware, copied it outside the repository, and launched it without depending on the checkout or development virtual environment. The native window loaded the frontend, communicated with FastAPI, created the expected per-user application-support, cache, and log locations, wrote `application.log` under the expected `~/Library/Logs/Bedrock Example/` path, and shut down successfully. Explicit signing, notarization, and DMG creation remain deferred.
+**Manual macOS validation completed 2026-12-25:** The project owner built the PyInstaller `.app` on Apple hardware, copied it outside the repository, and launched it without depending on the checkout or development virtual environment. The native window loaded the frontend, communicated with FastAPI, created the expected per-user application-support, cache, and log locations, wrote `application.log` under the expected `~/Library/Logs/Bedrock Example/` path, and shut down successfully. The observed `.app` bundle was approximately 39 MB. Explicit signing, notarization, and DMG creation remain deferred.
 
 ### Stage 6 — Prove native packaging on Linux
 
@@ -490,7 +490,9 @@ Stage 6 adds a Linux-only PyInstaller one-directory build script driven by the e
 
 **Build evidence recorded 2026-12-25:** The proof built successfully on Ubuntu 26.04, x86-64, glibc 2.43, Python 3.14.4, PyGObject 3.50.0, GTK 3.24, and WebKit2 2.52 using PyInstaller 6.22.3. The frozen command ran outside the checkout and resolved isolated `AppPaths`; the bundle and ZIP contained identity and all frontend resources. Bundle inspection found Python, PyWebView, PyGObject, GTK, GObject/GIO, and GI-related libraries, but no WebKit2 library. The target host therefore still needs WebKit2 4.1, compatible GTK 3/WebKit typelibs, and their transitive runtime libraries; `pywebview[gtk]` is a build-environment requirement rather than a separate end-user Python installation. This evidence covers one Linux/glibc generation and does not establish universal distribution compatibility.
 
-The first unrestricted GTK hook collection produced a 396 MB bundle and 196 MB ZIP, with approximately 236 MB of system icon themes and 44 MB of GTK themes. The Linux spec now limits GI hook collection to the standard Adwaita icon and GTK theme. The rebuilt proof is approximately 133 MB uncompressed and 52 MB zipped while retaining the verified frozen command and package resources. Any further optimization remains subject to clean-target native smoke testing. Native window, frontend/backend, clean-shutdown, and relaunch validation of the optimized frozen artifact remains a manual Stage 6 gate.
+The first unrestricted GTK hook collection produced a 396 MB bundle and 196 MB ZIP, with approximately 236 MB of system icon themes and 44 MB of GTK themes. The Linux spec now limits GI hook collection to the standard Adwaita icon and GTK theme. The rebuilt proof is approximately 133 MB uncompressed and 52 MB zipped while retaining the verified frozen command and package resources.
+
+**Manual Linux validation completed 2026-12-25:** The project owner launched the optimized frozen artifact on the recorded Ubuntu 26.04 environment. The native window, frontend/backend communication, normal close, immediate relaunch, and expected per-user log/path behavior all passed. Stage 6 is complete for the explicitly tested x86-64 Ubuntu 26.04/glibc 2.43 environment; this is not a claim of universal Linux compatibility.
 
 ### Stage 7 — Turn the proven process into a reusable template workflow
 

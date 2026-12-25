@@ -279,9 +279,9 @@ directory. The artifact is not a universal Linux binary: native-library compatib
 depends on the target distribution and libc version. WebKit2 and its runtime resources remain
 a host prerequisite and are not treated as bundled merely because the Python freeze succeeds.
 
-The proof has been built and non-GUI validated on Ubuntu 26.04, x86-64, glibc 2.43 with
-PyGObject 3.50.0, GTK 3.24, and WebKit2 2.52. Complete the native smoke checklist separately
-against a copied/extracted artifact on a clean target environment.
+The proof has been built and smoke-tested on Ubuntu 26.04, x86-64, glibc 2.43 with
+PyGObject 3.50.0, GTK 3.24, and WebKit2 2.52. The native smoke checklist was completed
+against the copied artifact on that environment.
 
 The end user does not need a separate Python interpreter or a separate `pywebview[gtk]`
 installation for the frozen application. PyInstaller collects the Python interpreter,
@@ -316,6 +316,10 @@ The build is tied to the Linux/glibc generation on which it was produced. Test i
 same or a newer compatible Linux baseline, not as a universal binary for older
 distributions. A clean environment with no Bedrock checkout or Python virtual environment
 still needs the native GTK/WebKitGTK runtime packages above.
+
+The optimized artifact's native window, frontend/backend communication, normal shutdown,
+immediate relaunch, and per-user log/path behavior passed the manual smoke test. The macOS
+`.app` bundle was approximately 39 MB when measured by the project owner.
 
 ## Customizing the template
 
